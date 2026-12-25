@@ -1,15 +1,15 @@
 import Link from 'next/link';
 
 import { asc, eq } from 'drizzle-orm';
-import { ChevronDown, Code, ExternalLink, Mail, MessageCircleQuestionMark } from 'lucide-react';
+import { Code, ExternalLink, Mail, MessageCircleQuestionMark } from 'lucide-react';
 
+import FaqItem from '@/components/elements/faq-item';
 import JsonLd from '@/components/elements/json-ld';
 import { faqCategoriesTable, faqsTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
 import { faqMarkdownIt } from '@/lib/markdown-it';
 import { toBreadcrumbList, toFaqPage } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
-import '@/styles/markdown.css';
 
 import type { JSX } from 'react';
 import type { Metadata } from 'next';
@@ -132,35 +132,12 @@ export default async function Faq(): Promise<JSX.Element> {
           <h2 id={`faq-category-${category.id}`} className="text-2xl font-bold">{category.title}</h2>
           <div className="space-y-3">
             {category.faqs.map((faq) => (
-              <details
+              <FaqItem
                 key={faq.id}
                 id={`faq-${faq.id}`}
-                className={
-                  'group scroll-mt-24 rounded-lg border border-gray-700 bg-gray-800/60 transition-colors '
-                  + 'open:border-emerald-500/60'
-                }
-              >
-                <summary
-                  className={
-                    'flex cursor-pointer list-none items-start gap-3 rounded-lg p-4 md:p-5 hover:bg-gray-800 '
-                    + '[&::-webkit-details-marker]:hidden'
-                  }
-                >
-                  <span className="font-bold text-emerald-400" aria-hidden>Q.</span>
-                  <span className="flex-1 font-semibold">{faq.question}</span>
-                  <ChevronDown
-                    className="mt-0.5 h-5 w-5 shrink-0 text-gray-400 transition-transform group-open:rotate-180"
-                    aria-hidden
-                  />
-                </summary>
-                <div className="flex gap-3 border-t border-gray-700 p-4 md:p-5">
-                  <span className="font-bold text-gray-400" aria-hidden>A.</span>
-                  <div
-                    className="markdown-body min-w-0 flex-1 text-gray-300"
-                    dangerouslySetInnerHTML={{ __html: faq.answerHtml }}
-                  />
-                </div>
-              </details>
+                question={faq.question}
+                answerHtml={faq.answerHtml}
+              />
             ))}
           </div>
         </section>

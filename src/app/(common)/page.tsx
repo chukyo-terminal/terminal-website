@@ -5,17 +5,46 @@ import Highlights, { HighlightsFallback } from '@/components/sections/highlights
 import Overview from '@/components/sections/overview';
 import Activities from '@/components/sections/activities';
 import Location from '@/components/sections/location';
+import Faq, { FaqFallback } from '@/components/sections/faq';
 import Contact from '@/components/sections/contact';
 import Bylaws from '@/components/sections/bylaws';
 import LoadingScreen from '@/components/elements/loadingScreen';
 import JsonLd from '@/components/elements/json-ld';
-import { toOrganization, toWebsite } from '@/utils/json-ld';
+import { SITE_NAME, toOrganization, toWebsite } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 
+import type { Metadata } from 'next';
 import type { JSX } from 'react';
 
 
 export const dynamic = 'force-dynamic';
+
+
+const title = 'Terminal | 中京大学公式プログラミングサークル';
+const description
+  = '中京大学公式プログラミングサークルTerminal (CuT) のWebサイトです。'
+    + '毎週金曜日に豊田キャンパスで活動し、勉強会やチーム開発、ハッカソンに取り組んでいます。課程・学年を問わず入会できます。';
+
+
+export const metadata: Metadata = {
+  metadataBase: getSiteUrl(),
+  title,
+  description,
+  alternates: { canonical: '/' },
+  openGraph: {
+    type: 'website',
+    locale: 'ja_JP',
+    siteName: SITE_NAME,
+    url: '/',
+    title,
+    description,
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: title }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    site: '@chukyo_terminal',
+  },
+};
 
 
 export default function Home(): JSX.Element {
@@ -40,6 +69,11 @@ export default function Home(): JSX.Element {
       </section>
       <section id="location" className="pt-20">
         <Location />
+      </section>
+      <section id="faq" className="relative z-10 pt-20">
+        <Suspense fallback={<FaqFallback />}>
+          <Faq />
+        </Suspense>
       </section>
       <section id="contact" className="pt-20">
         <Contact />

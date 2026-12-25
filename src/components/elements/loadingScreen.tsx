@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { FiraCode } from '@/styles/font';
 import { isChristmas } from '@/utils/date';
@@ -14,6 +14,23 @@ import styles from './loading-screen.module.css';
  * ブート画面が閉じたときに `window` で発生するイベントの名前。
  */
 export const BOOT_COMPLETE_EVENT = 'terminal:boot-complete';
+
+
+/**
+ * ブート画面を表示済みであることを記録する `sessionStorage` のキー。
+ */
+const BOOT_SEEN_KEY = 'terminal:boot-seen';
+
+
+const BOOT_SCREEN_ID = 'loading-screen';
+
+
+/**
+ * 表示済みの場合に、ハイドレーションを待たずにブート画面を隠すスクリプト。
+ */
+const HIDE_SEEN_BOOT_SCRIPT = `try{if(sessionStorage.getItem('${BOOT_SEEN_KEY}'))`
+  + `document.getElementById('${BOOT_SCREEN_ID}').hidden=true}catch{}`;
+
 
 const ALERT_TRIGGER_RATE = 0.05;
 const BASE_ERROR_CHANCE = 0.3;
@@ -96,11 +113,84 @@ const getMessageClassName = (type: LogType): string => {
 };
 
 
+/**
+ * ブート画面を省略するかどうかを判定する。
+ *
+ * @returns 同じセッションで表示済みの場合や、視差効果を減らす設定の場合は `true`
+ */
+function shouldSkipBoot(): boolean {
+  if (globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return true;
+  }
+  try {
+    return sessionStorage.getItem(BOOT_SEEN_KEY) !== null;
+  } catch {
+    return false; // ストレージを使用できない環境では、毎回表示する
+  }
+}
+
+
+/**
+ * ブート画面を表示済みとして記録する。
+ */
+function markBootAsSeen(): void {
+  try {
+    sessionStorage.setItem(BOOT_SEEN_KEY, '1');
+  } catch {
+    // ストレージを使用できない環境では記録しない
+  }
+}
+
+
+/**
+ * トップページを開いたときに、セッションごとに一度だけ表示するブート画面。
+ *
+ * @returns ブート画面の要素。表示しない場合は `null`
+ */
 export default function LoadingScreen(): JSX.Element | null {
+  const [visible, setVisible] = useState<boolean>(true);
+
+  // サイト内の移動で表示されたときに一瞬見えないよう、描画の前に判定する
+  useLayoutEffect(() => {
+    if (shouldSkipBoot()) {
+      setVisible(false);
+    }
+  }, []);
+
+  const finishBoot = useCallback((): void => {
+    markBootAsSeen();
+    setVisible(false);
+    globalThis.dispatchEvent(new Event(BOOT_COMPLETE_EVENT));
+  }, []);
+
+  if (!visible) {
+    return null;
+  }
+
+  return (
+    <>
+      <BootSequence onFinish={finishBoot} />
+      {/* クライアントで描画した script は実行されないため、React の警告を避けて text/plain にする */}
+      <script
+        type={globalThis.window === undefined ? 'text/javascript' : 'text/plain'}
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: HIDE_SEEN_BOOT_SCRIPT }}
+      />
+    </>
+  );
+}
+
+
+/**
+ * 起動ログと進捗を順に表示する。
+ *
+ * @param properties - プロパティ（`onFinish` は、表示し終えたときとスキップしたときに呼び出す）
+ * @returns ブート画面の要素
+ */
+function BootSequence({ onFinish }: { onFinish: () => void }): JSX.Element {
   const [logs, setLogs] = useState<BootLogItem[]>([]);
   const [showProgress, setShowProgress] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
-  const [visible, setVisible] = useState<boolean>(true);
 
   const nextIdReference = useRef<number>(0);
   const progressValueReference = useRef<number>(0);
@@ -173,8 +263,7 @@ export default function LoadingScreen(): JSX.Element | null {
           }
           scheduleTimeout(() => {
             if (!cancelled) {
-              setVisible(false);
-              globalThis.dispatchEvent(new Event(BOOT_COMPLETE_EVENT));
+              onFinish();
             }
           }, 500);
           return;
@@ -267,15 +356,22 @@ export default function LoadingScreen(): JSX.Element | null {
       }
       timeoutIdsReference.current = [];
     };
-  }, []);
+  }, [onFinish]);
 
-  if (!visible) {
-    return null;
-  }
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        onFinish();
+      }
+    };
+
+    globalThis.addEventListener('keydown', handleKeyDown);
+    return () => globalThis.removeEventListener('keydown', handleKeyDown);
+  }, [onFinish]);
 
   return (
-    <div id='loading-screen' className={`${styles.loadingScreen} ${FiraCode.className}`}>
-      <div className={styles.bootLog}>
+    <div id={BOOT_SCREEN_ID} className={`${styles.loadingScreen} ${FiraCode.className}`} suppressHydrationWarning>
+      <div className={styles.bootLog} aria-hidden>
         {logs.map((log) => (
           <div key={log.id} className={styles.logLine}>
             <span className={styles.logTimestamp}>{log.timestamp}</span>
@@ -285,7 +381,7 @@ export default function LoadingScreen(): JSX.Element | null {
       </div>
 
       {showProgress && (
-        <div className={styles.progressContainer}>
+        <div className={styles.progressContainer} aria-hidden>
           <div className={styles.progressBarWrapper}>
             <span className={styles.progressLabel}>Starting...</span>
             <div className={styles.progressBarBg}>
@@ -295,6 +391,10 @@ export default function LoadingScreen(): JSX.Element | null {
           </div>
         </div>
       )}
+
+      <button type="button" className={styles.skipButton} onClick={onFinish} autoFocus>
+        スキップ
+      </button>
     </div>
   );
 }
