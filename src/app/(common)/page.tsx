@@ -47,7 +47,7 @@ export default function Home(): JSX.Element {
           <Faq />
         </Suspense>
       </section>
-      <section id="contact" className="pt-20">
+      <section id="contact" className="relative z-10 pt-20">
         <Contact />
       </section>
       <section id="bylaws" className="pt-20 pb-32">
