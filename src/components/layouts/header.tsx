@@ -1,14 +1,13 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 
 import { motion } from 'framer-motion';
-import { Code, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 
 
-import LogoImage from '@/public/logo.svg';
+import Logo from '@/components/elements/logo';
 
 
 const navItems = [
@@ -41,9 +40,8 @@ export default function Header() {
     >
       <div className="container mx-auto px-4">
         <div className="flex items-center justify-between h-16 md:h-20">
-          <Link href="/" className="flex items-center space-x-2">
-            <Code className="h-12 w-12 text-emerald-400" />
-            <Image src={LogoImage} alt="ロゴ画像" height={200} className="ml-[-50px] fill-[#111827]" />
+          <Link href="/" className="shrink-0">
+            <Logo className="h-9 w-auto md:h-12" />
           </Link>
 
           {/* Desktop Navigation */}
