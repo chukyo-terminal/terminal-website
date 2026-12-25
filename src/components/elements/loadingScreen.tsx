@@ -1,18 +1,18 @@
 'use client';
 
-import { Fira_Code } from 'next/font/google';
 import { useEffect, useRef, useState } from 'react';
+
+import { FiraCode } from '@/styles/font';
 
 import type { JSX } from 'react';
 
 import styles from './loading-screen.module.css';
 
 
-const firaCode = Fira_Code({
-  subsets: ['latin'],
-  display: 'swap',
-  weight: ['300', '400', '500', '700'],
-});
+/**
+ * ブート画面が閉じたときに `window` で発生するイベントの名前。
+ */
+export const BOOT_COMPLETE_EVENT = 'terminal:boot-complete';
 
 const ALERT_TRIGGER_RATE = 0.05;
 const BASE_ERROR_CHANCE = 0.3;
@@ -165,6 +165,7 @@ export default function LoadingScreen(): JSX.Element | null {
           scheduleTimeout(() => {
             if (!cancelled) {
               setVisible(false);
+              globalThis.dispatchEvent(new Event(BOOT_COMPLETE_EVENT));
             }
           }, 500);
           return;
@@ -264,7 +265,7 @@ export default function LoadingScreen(): JSX.Element | null {
   }
 
   return (
-    <div id='loading-screen' className={`${styles.loadingScreen} ${firaCode.className}`}>
+    <div id='loading-screen' className={`${styles.loadingScreen} ${FiraCode.className}`}>
       <div className={styles.bootLog}>
         {logs.map((log) => (
           <div key={log.id} className={styles.logLine}>

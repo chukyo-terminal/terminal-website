@@ -1,4 +1,7 @@
-import Link from 'next/link';
+import { Suspense } from 'react';
+
+import Hero from '@/components/sections/hero';
+import Highlights, { HighlightsFallback } from '@/components/sections/highlights';
 import Overview from '@/components/sections/overview';
 import Activities from '@/components/sections/activities';
 import Location from '@/components/sections/location';
@@ -12,17 +15,28 @@ import { getSiteUrl } from '@/utils/site-url';
 import type { JSX } from 'react';
 
 
+export const dynamic = 'force-dynamic';
+
+
 export default function Home(): JSX.Element {
   const siteUrl = getSiteUrl();
   return (
     <>
       {siteUrl && <JsonLd nodes={[toWebsite(siteUrl), toOrganization(siteUrl)]} />}
       <LoadingScreen />
+      <section id="hero" className="relative z-10 pt-6 md:pt-14">
+        <Hero />
+      </section>
       <section id="overview" className="pt-20">
         <Overview />
       </section>
       <section id="activities" className="pt-20">
         <Activities />
+      </section>
+      <section id="highlights" className="relative z-10 pt-20">
+        <Suspense fallback={<HighlightsFallback />}>
+          <Highlights />
+        </Suspense>
       </section>
       <section id="location" className="pt-20">
         <Location />
