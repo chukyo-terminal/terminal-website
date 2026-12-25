@@ -1,14 +1,15 @@
 import Link from 'next/link';
 
 import { desc } from 'drizzle-orm';
-import { ArrowRight, FileText, Trophy } from 'lucide-react';
+import { FileText, Trophy } from 'lucide-react';
 
+import LinkedSection from '@/components/elements/linked-section';
 import { achievementsTable, publishedPostsView } from '@/db/schema';
 import { db } from '@/lib/drizzle';
 import { formatDateString, formatJstDate, getFiscalYear } from '@/utils/date';
 
-import type { LucideIcon } from 'lucide-react';
-import type { JSX, ReactNode } from 'react';
+import type { LinkedSectionHeading } from '@/components/elements/linked-section';
+import type { JSX } from 'react';
 
 
 /**
@@ -33,13 +34,9 @@ type HighlightItem = {
 
 
 /**
- * 一覧の見出しと、一覧ページへの誘導。
+ * 一覧の見出しと、項目がない場合のメッセージ。
  */
-type HighlightGroup = {
-  icon: LucideIcon;
-  title: string;
-  href: string;
-  linkLabel: string;
+type HighlightGroup = LinkedSectionHeading & {
   emptyMessage: string;
 };
 
@@ -138,35 +135,6 @@ async function selectOrNull(select: () => Promise<HighlightItem[]>): Promise<Hig
 
 
 /**
- * 一覧の見出しと内容。
- *
- * @param properties - プロパティ
- * @returns 一覧の要素
- */
-function HighlightSection({ group, children }: { group: HighlightGroup; children: ReactNode }): JSX.Element {
-  const Icon = group.icon;
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="space-y-4">
-          <h2 className="flex items-center text-4xl font-bold text-emerald-400">
-            <Icon className="mr-2 h-8 w-8" aria-hidden />
-            {group.title}
-          </h2>
-          <div className="h-1 w-20 rounded bg-emerald-400" />
-        </div>
-        <Link href={group.href} className="inline-flex items-center py-1 text-emerald-300 hover:underline">
-          {group.linkLabel}
-          <ArrowRight className="ml-1 h-4 w-4" aria-hidden />
-        </Link>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-
-/**
  * 項目のカードを並べる。
  *
  * @param properties - プロパティ
@@ -220,12 +188,12 @@ export default async function Highlights(): Promise<JSX.Element> {
 
   return (
     <div className="space-y-20">
-      <HighlightSection group={ACHIEVEMENT_GROUP}>
+      <LinkedSection heading={ACHIEVEMENT_GROUP}>
         <HighlightCards items={achievements} emptyMessage={ACHIEVEMENT_GROUP.emptyMessage} />
-      </HighlightSection>
-      <HighlightSection group={POST_GROUP}>
+      </LinkedSection>
+      <LinkedSection heading={POST_GROUP}>
         <HighlightCards items={posts} emptyMessage={POST_GROUP.emptyMessage} />
-      </HighlightSection>
+      </LinkedSection>
     </div>
   );
 }
@@ -240,7 +208,7 @@ export function HighlightsFallback(): JSX.Element {
   return (
     <div className="space-y-20" aria-busy>
       {[ACHIEVEMENT_GROUP, POST_GROUP].map((group) => (
-        <HighlightSection key={group.href} group={group}>
+        <LinkedSection key={group.href} heading={group}>
           <div className="grid gap-4 md:grid-cols-3 md:gap-6" aria-hidden>
             {Array.from({ length: HIGHLIGHT_COUNT }, (_, index) => (
               <div
@@ -249,7 +217,7 @@ export function HighlightsFallback(): JSX.Element {
               />
             ))}
           </div>
-        </HighlightSection>
+        </LinkedSection>
       ))}
     </div>
   );
