@@ -90,3 +90,31 @@
   min-width: 40px;
   text-align: right;
 }
+
+.skipButton {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  padding: 12px 20px;
+  background: #000;
+  border: 1px solid var(--accent-green);
+  color: var(--accent-green);
+  cursor: pointer;
+}
+
+.skipButton:hover {
+  background: var(--accent-green);
+  color: #000;
+}
+
+.skipButton:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* JavaScript の実行を待たずに隠す */
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .loadingScreen {
+    display: none;
+  }
+}
