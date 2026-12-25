@@ -1,18 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Copyright (c) 2026 Chukyo University Terminal -->
-<Law
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-  xsi:noNamespaceSchemaLocation="https://laws.e-gov.go.jp/file/XMLSchemaForJapaneseLaw_v3.xsd"
-  Era="Reiwa"
-  Year="8"
-  Num="1"
-  LawType="Act"
-  Lang="ja">
-  <LawNum>中京大学プログラミングサークルTerminal令和八年規則第一号</LawNum>
+<Law xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://laws.e-gov.go.jp/file/XMLSchemaForJapaneseLaw_v3.xsd" Era="Reiwa" Year="8" Num="1" PromulgateMonth="9" PromulgateDay="25" LawType="Constitution" Lang="ja">
+  <LawNum></LawNum>
   <LawBody>
-    <LawTitle
-      Abbrev="中京大学Terminal会則,CuT会則"
-    >中京大学プログラミングサークルTerminal会則</LawTitle>
+    <LawTitle Abbrev="中京大学Terminal会則,CuT会則">中京大学プログラミングサークルTerminal会則</LawTitle>
     <MainProvision Extract="false">
       <Chapter Num="1">
         <ChapterTitle>第一章　総則</ChapterTitle>
@@ -40,7 +30,7 @@
         </Article>
         <Article Num="2">
           <ArticleCaption>（目的）</ArticleCaption>
-          <ArticleTitle>第ニ条</ArticleTitle>
+          <ArticleTitle>第二条</ArticleTitle>
           <Paragraph Num="1">
             <ParagraphNum/>
             <ParagraphSentence>
@@ -127,7 +117,7 @@
           </Paragraph>
         </Article>
       </Chapter>
-      <Chapter Num="1">
+      <Chapter Num="2">
         <ChapterTitle>第二章　会員</ChapterTitle>
         <Article Num="6">
           <ArticleCaption>（会員資格）</ArticleCaption>
@@ -747,8 +737,8 @@
           <Paragraph Num="1">
             <ParagraphNum/>
             <ParagraphSentence>
-              <Sentence Num="1" Function="main">総会は、会長が招集する。</Sentence>
-              <Sentence Num="2" Function="proviso">会長が欠け、又は職務を行うことができないときは、副会長がこれを代行する。</Sentence>
+              <Sentence Num="1">総会は、会長が招集する。</Sentence>
+              <Sentence Num="2">会長が欠け、又は職務を行うことができないときは、副会長がこれを代行する。</Sentence>
             </ParagraphSentence>
           </Paragraph>
           <Paragraph Num="2">
@@ -1897,7 +1887,7 @@
           </Paragraph>
         </Article>
       </Chapter>
-      <Chapter Num="6">
+      <Chapter Num="5">
         <ChapterTitle>第五章　活動</ChapterTitle>
         <Article Num="39">
           <ArticleCaption>（成果物）</ArticleCaption>

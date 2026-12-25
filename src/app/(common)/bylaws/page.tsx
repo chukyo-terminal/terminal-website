@@ -63,7 +63,7 @@ export const metadata: Metadata = {
 };
 
 export default async function BylawsPage(): Promise<JSX.Element> {
-  const buf = await readFile('public/bylaws_r8_01_20260925.xml');
+  const buf = await readFile('public/bylaws_20260925.xml');
   const parser = new XMLParser();
   const xml: LawXml = parser.parse(buf.toString());
   const law = xml.Law;
@@ -245,7 +245,7 @@ export default async function BylawsPage(): Promise<JSX.Element> {
       <div>
         <p>
           XML形式の会則ファイルは
-          <Link href="/bylaws_r8_01_20260925.xml" target="_blank" className="text-blue-400 hover:underline">こちら</Link>
+          <Link href="/bylaws_20260925.xml" target="_blank" className="text-blue-400 hover:underline">こちら</Link>
           からダウンロードできます。形式は
           <Link
             href="https://laws.e-gov.go.jp/docs/law-data-basic/419a603-xml-schema-for-japanese-law/"
