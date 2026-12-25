@@ -1,4 +1,4 @@
-import { Geist, Geist_Mono, IBM_Plex_Sans_JP, Klee_One, Nunito_Sans, Roboto_Slab } from 'next/font/google';
+import { Fira_Code, Geist, Geist_Mono, IBM_Plex_Sans_JP, Klee_One, Nunito_Sans, Roboto_Slab } from 'next/font/google';
 
 
 export const GeistSans = Geist({
@@ -10,6 +10,14 @@ export const GeistSans = Geist({
 export const GeistMono = Geist_Mono({
   variable: '--font-geist-mono',
   subsets: ['latin'],
+});
+
+
+export const FiraCode = Fira_Code({
+  variable: '--font-fira-code',
+  subsets: ['latin'],
+  display: 'swap',
+  weight: ['300', '400', '500', '700'],
 });
 
 

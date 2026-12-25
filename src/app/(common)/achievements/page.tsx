@@ -6,7 +6,7 @@ import { ArrowRight, Code, FileText } from 'lucide-react';
 import JsonLd from '@/components/elements/json-ld';
 import { achievementsTable, publishedPostsView } from '@/db/schema';
 import { db } from '@/lib/drizzle';
-import { getFiscalYear } from '@/utils/date';
+import { formatDateString, formatJstDate, getFiscalYear } from '@/utils/date';
 import { toBreadcrumbList } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 
@@ -21,32 +21,6 @@ export const metadata: Metadata = {
   title: '活動実績 | Terminal',
   description: 'Terminalの活動実績を紹介するページ',
 };
-
-
-/**
- * 日付（YYYY-MM-DD）をフォーマットする。
- *
- * @param value - 日付（YYYY-MM-DD）
- * @returns フォーマット済みの日付（例: `2026年11月17日`）
- */
-function formatDate(value: string): string {
-  const [year, month, day] = value.split('-').map(Number);
-  return `${year}年${month}月${day}日`;
-}
-
-
-/**
- * 日時を日本標準時の日付でフォーマットする。
- *
- * @param date - 日時
- * @returns フォーマット済みの日付（例: `2026/11/17`）
- */
-const formatPublishedDate = (date: Date): string => new Intl.DateTimeFormat('ja-JP', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  timeZone: 'Asia/Tokyo',
-}).format(date);
 
 
 /**
@@ -80,7 +54,7 @@ function RelatedPostLink({ post }: { post: RelatedPost }): JSX.Element {
         <span className="block text-xs text-gray-400">
           関連記事
           <span className="mx-1.5" aria-hidden>·</span>
-          <time dateTime={post.publishedAt.toISOString()}>{formatPublishedDate(post.publishedAt)}</time>
+          <time dateTime={post.publishedAt.toISOString()}>{formatJstDate(post.publishedAt)}</time>
         </span>
         <span className="block font-bold text-emerald-300 group-hover:underline">{post.title}</span>
         {post.description && (
@@ -163,16 +137,17 @@ export default async function Achievements(): Promise<JSX.Element> {
         {achievements.map((achievement, index) => (
           <article
             key={achievement.id}
+            id={`achievement-${achievement.id}`}
             className={
               `flex flex-col md:items-stretch ${index % 2 === 0 ? 'md:flex-row' : 'md:flex-row-reverse'} ` +
-              'gap-8'
+              'scroll-mt-24 gap-8'
             }
           >
             <div className="w-full md:w-1/2">
               <div className="rounded-lg border border-gray-800 bg-gray-900/40 p-6 space-y-4 h-full">
                 <div className="space-y-2">
                   <p className="text-sm text-emerald-300">
-                    <time dateTime={achievement.date}>{formatDate(achievement.date)}</time>
+                    <time dateTime={achievement.date}>{formatDateString(achievement.date)}</time>
                   </p>
                   <h3 className="text-2xl font-bold">{achievement.title}</h3>
                 </div>

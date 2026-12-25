@@ -19,3 +19,29 @@ export function getFiscalYear(date: Date): number {
 export function getFiscalYearStart(year: number): Date {
   return new Date(Date.UTC(year, 3, 1));
 }
+
+
+/**
+ * 日付（YYYY-MM-DD）をフォーマットする。
+ *
+ * @param value - 日付（YYYY-MM-DD）
+ * @returns フォーマット済みの日付（例: `2026年11月17日`）
+ */
+export function formatDateString(value: string): string {
+  const [year, month, day] = value.split('-').map(Number);
+  return `${year}年${month}月${day}日`;
+}
+
+
+/**
+ * 日時を日本標準時の日付でフォーマットする。
+ *
+ * @param date - 日時
+ * @returns フォーマット済みの日付（例: `2026/11/17`）
+ */
+export const formatJstDate = (date: Date): string => new Intl.DateTimeFormat('ja-JP', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'Asia/Tokyo',
+}).format(date);
