@@ -5,6 +5,7 @@ import Highlights, { HighlightsFallback } from '@/components/sections/highlights
 import Overview from '@/components/sections/overview';
 import Activities from '@/components/sections/activities';
 import Location from '@/components/sections/location';
+import Faq, { FaqFallback } from '@/components/sections/faq';
 import Contact from '@/components/sections/contact';
 import Bylaws from '@/components/sections/bylaws';
 import LoadingScreen from '@/components/elements/loadingScreen';
@@ -40,6 +41,11 @@ export default function Home(): JSX.Element {
       </section>
       <section id="location" className="pt-20">
         <Location />
+      </section>
+      <section id="faq" className="relative z-10 pt-20">
+        <Suspense fallback={<FaqFallback />}>
+          <Faq />
+        </Suspense>
       </section>
       <section id="contact" className="pt-20">
         <Contact />
