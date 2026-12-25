@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { FiraCode } from '@/styles/font';
+import { isChristmas } from '@/utils/date';
 
 import type { JSX } from 'react';
 
@@ -55,6 +56,11 @@ const logMessages: BaseLogMessage[] = [
   { msg: 'Welcome to Chukyo Terminal\'s website.', type: 'success' },
 ];
 
+/**
+ * クリスマス限定の隠しコマンド（トップページのプロンプトで実行できる）の手がかり。
+ */
+const CHRISTMAS_LOG_MESSAGE: BaseLogMessage = { msg: 'cron: 0 0 24,25 12 * guest ./xmas.sh', type: 'success' };
+
 
 const secureRandom = (): number => {
   const randomValues = new Uint32Array(1);
@@ -68,8 +74,6 @@ const isAprilFirst = (): boolean => {
   const now = new Date();
   return now.getMonth() === 3 && now.getDate() === 1;
 };
-
-const isAlertTiming = (logIndex: number): boolean => logIndex > 2 && logIndex < logMessages.length - 2;
 
 const getMessageClassName = (type: LogType): string => {
   switch (type) {
@@ -108,6 +112,11 @@ export default function LoadingScreen(): JSX.Element | null {
     let logIndex = 0;
     let hasForcedAprilFirstError = false;
     const todayIsAprilFirst = isAprilFirst();
+    const bootMessages = isChristmas(new Date())
+      ? [...logMessages.slice(0, -2), CHRISTMAS_LOG_MESSAGE, ...logMessages.slice(-2)]
+      : logMessages;
+
+    const isAlertTiming = (index: number): boolean => index > 2 && index < bootMessages.length - 2;
 
     const scheduleTimeout = (callback: () => void, delay: number): void => {
       const timeoutId = setTimeout(callback, delay);
@@ -210,15 +219,15 @@ export default function LoadingScreen(): JSX.Element | null {
     };
 
     const appendNextBootMessage = (): void => {
-      if (logIndex >= logMessages.length) {
+      if (logIndex >= bootMessages.length) {
         return;
       }
 
-      const log = logMessages[logIndex];
+      const log = bootMessages[logIndex];
       pushLogLine(log.msg, log.type);
       logIndex += 1;
 
-      if (logIndex < logMessages.length) {
+      if (logIndex < bootMessages.length) {
         const delay = secureRandom() * 100 + 20;
         scheduleTimeout(() => {
           addLogLine();

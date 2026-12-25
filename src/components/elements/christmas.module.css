@@ -1,0 +1,26 @@
+.line {
+  animation: print 0s both;
+}
+
+.light {
+  animation: twinkle 1.6s steps(1) infinite;
+}
+
+@keyframes print {
+  from {
+    visibility: hidden;
+  }
+}
+
+@keyframes twinkle {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line,
+  .light {
+    animation: none;
+  }
+}

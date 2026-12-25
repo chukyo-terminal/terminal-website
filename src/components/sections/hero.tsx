@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { ArrowRight, Mail } from 'lucide-react';
 
+import Christmas from '@/components/elements/christmas';
 import { BOOT_COMPLETE_EVENT } from '@/components/elements/loadingScreen';
 import { FiraCode } from '@/styles/font';
+import { isChristmas } from '@/utils/date';
 
 import type { JSX } from 'react';
 
@@ -15,6 +17,22 @@ import type { JSX } from 'react';
  * 入力の演出で表示するコマンド。
  */
 const COMMAND = './welcome.sh';
+
+
+/**
+ * クリスマス限定の隠しコマンド。
+ */
+const CHRISTMAS_COMMAND = './xmas.sh';
+
+
+/**
+ * 隠しコマンドを実行するキー入力。
+ */
+const CHRISTMAS_KEYS = 'xmas';
+
+
+const unsubscribe = (): void => {};
+const subscribeNothing = (): (() => void) => unsubscribe;
 
 
 /**
@@ -39,56 +57,116 @@ const SUMMARY_ITEMS = [
  * ブート画面が閉じるとコマンドの入力を演出し、入力が終わると見出しを表示する。
  * JavaScript が無効な環境や、視差効果を減らす設定の環境では、最初からすべて表示する。
  *
+ * クリスマスの期間中は、プロンプトを押すか `xmas` と入力すると、隠しコマンドを実行する（もう一度行うと元に戻す）。
+ *
  * @returns ファーストビューの要素
  */
 export default function Hero(): JSX.Element {
+  const [command, setCommand] = useState(COMMAND);
   const [typedLength, setTypedLength] = useState(COMMAND.length);
-  const isTyping = typedLength < COMMAND.length;
+  const intervalReference = useRef<ReturnType<typeof setInterval>>(undefined);
+  // サーバーとブラウザで日付がずれても不整合にならないよう、ハイドレーション後に判定する
+  const christmas = useSyncExternalStore(subscribeNothing, () => isChristmas(new Date()), () => false);
+
+  const isTyping = typedLength < command.length;
+  const isChristmasCommand = command === CHRISTMAS_COMMAND;
+
+  const typeCommand = useCallback((nextCommand: string): void => {
+    clearInterval(intervalReference.current);
+    setCommand(nextCommand);
+    if (globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setTypedLength(nextCommand.length);
+      return;
+    }
+
+    let length = 0;
+    setTypedLength(length);
+    intervalReference.current = setInterval(() => {
+      length += 1;
+      setTypedLength(length);
+      if (length >= nextCommand.length) {
+        clearInterval(intervalReference.current);
+      }
+    }, TYPING_INTERVAL);
+  }, []);
+
+  const toggleChristmas = useCallback((): void => {
+    if (isChristmasCommand) {
+      clearInterval(intervalReference.current);
+      setCommand(COMMAND);
+      setTypedLength(COMMAND.length);
+      return;
+    }
+    typeCommand(CHRISTMAS_COMMAND);
+  }, [isChristmasCommand, typeCommand]);
 
   useEffect(() => {
-    let intervalId: ReturnType<typeof setInterval> | undefined;
+    const handleBootComplete = (): void => typeCommand(COMMAND);
 
-    const startTyping = (): void => {
-      if (globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    globalThis.addEventListener(BOOT_COMPLETE_EVENT, handleBootComplete);
+    return () => {
+      globalThis.removeEventListener(BOOT_COMPLETE_EVENT, handleBootComplete);
+      clearInterval(intervalReference.current);
+    };
+  }, [typeCommand]);
+
+  useEffect(() => {
+    if (!christmas) {
+      return;
+    }
+
+    let keys = '';
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) {
         return;
       }
+      keys = (keys + event.key.toLowerCase()).slice(-CHRISTMAS_KEYS.length);
+      if (keys === CHRISTMAS_KEYS) {
+        keys = '';
+        toggleChristmas();
+      }
+    };
 
-      clearInterval(intervalId);
-      let length = 0;
-      setTypedLength(length);
-      intervalId = setInterval(() => {
-        length += 1;
-        setTypedLength(length);
-        if (length >= COMMAND.length) {
-          clearInterval(intervalId);
+    globalThis.addEventListener('keydown', handleKeyDown);
+    return () => globalThis.removeEventListener('keydown', handleKeyDown);
+  }, [christmas, toggleChristmas]);
+
+  const prompt = (
+    <>
+      <span className="text-emerald-400">guest@terminal</span>
+      :~$
+      {' '}
+      <span className="text-gray-100">{command.slice(0, typedLength)}</span>
+      <span
+        className={
+          'ml-0.5 inline-block h-[1.1em] w-[0.55em] translate-y-[0.2em] bg-emerald-400 '
+          + 'motion-safe:animate-pulse'
         }
-      }, TYPING_INTERVAL);
-    };
-
-    globalThis.addEventListener(BOOT_COMPLETE_EVENT, startTyping);
-    return () => {
-      globalThis.removeEventListener(BOOT_COMPLETE_EVENT, startTyping);
-      clearInterval(intervalId);
-    };
-  }, []);
+      />
+    </>
+  );
+  const promptClassName = `${FiraCode.className} text-sm text-gray-400 md:text-base`;
 
   return (
     <div className="space-y-10 md:space-y-14">
       <div className="space-y-6 md:space-y-8">
-        <p className={`${FiraCode.className} text-sm text-gray-400 md:text-base`} aria-hidden>
-          <span className="text-emerald-400">guest@terminal</span>
-          :~$
-          {' '}
-          <span className="text-gray-100">{COMMAND.slice(0, typedLength)}</span>
-          <span
-            className={
-              'ml-0.5 inline-block h-[1.1em] w-[0.55em] translate-y-[0.2em] bg-emerald-400 '
-              + 'motion-safe:animate-pulse'
-            }
-          />
-        </p>
+        {christmas
+          ? (
+            <button
+              type="button"
+              className={`${promptClassName} block cursor-text text-left`}
+              onClick={toggleChristmas}
+              aria-label={CHRISTMAS_COMMAND}
+              aria-pressed={isChristmasCommand}
+            >
+              {prompt}
+            </button>
+          )
+          : <p className={promptClassName} aria-hidden>{prompt}</p>}
 
-        <div className={`space-y-4 ${isTyping ? 'opacity-0' : 'opacity-100 transition-opacity duration-300'}`}>
+        {isChristmasCommand && !isTyping && <Christmas />}
+
+        <div className={`space-y-4 ${isTyping && !isChristmasCommand ? 'opacity-0' : 'opacity-100 transition-opacity duration-300'}`}>
           <h1>
             <span className="block text-sm text-gray-300 md:text-lg">中京大学プログラミングサークル</span>
             <span className={`${FiraCode.className} block text-5xl font-bold text-emerald-400 md:text-8xl`}>

@@ -45,3 +45,12 @@ export const formatJstDate = (date: Date): string => new Intl.DateTimeFormat('ja
   day: '2-digit',
   timeZone: 'Asia/Tokyo',
 }).format(date);
+
+
+/**
+ * 日本標準時でクリスマス（12月24日・25日）かどうかを判定する。
+ */
+export function isChristmas(date: Date): boolean {
+  const jst = new Date(date.getTime() + JST_OFFSET);
+  return jst.getUTCMonth() === 11 && [24, 25].includes(jst.getUTCDate());
+}
