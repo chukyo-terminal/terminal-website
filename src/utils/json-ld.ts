@@ -80,7 +80,7 @@ const ORGANIZATION_ALTERNATE_NAMES = ['Chukyo University Terminal', '中京大�
  *
  * 「Terminal」だけでは一般的な語と区別しにくいため、会則で定める略称を使用する。
  */
-const SITE_NAME = '中京大学Terminal';
+export const SITE_NAME = '中京大学Terminal';
 
 
 /**
