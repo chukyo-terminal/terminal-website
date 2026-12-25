@@ -30,6 +30,11 @@ export default function Contact() {
       >
         <div className="space-y-2 leading-relaxed text-gray-300">
           <p>入会のご希望やご質問は、お問い合わせフォームからご連絡ください。48時間以内に返信いたします。</p>
+          <p>
+            入会をご希望の方は、事前に
+            <Link href="/bylaws" className="text-emerald-300 underline hover:text-emerald-200">会則</Link>
+            をご一読ください。
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
