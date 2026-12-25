@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { ArrowRight, Code } from 'lucide-react';
+import { ArrowRight, Mail } from 'lucide-react';
 import Link from 'next/link';
 
 export default function Contact() {
@@ -15,7 +15,7 @@ export default function Contact() {
         className="space-y-4"
       >
         <h2 className="text-4xl font-bold text-emerald-400 flex items-center">
-          <Code className="mr-2 h-8 w-8" />
+          <Mail className="mr-2 h-8 w-8" aria-hidden />
           お問い合わせ
         </h2>
         <div className="h-1 w-20 bg-emerald-400 rounded"></div>

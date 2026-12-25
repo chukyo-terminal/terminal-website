@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { BookOpen, Code, Trophy, Users } from 'lucide-react';
+import { BookOpen, Laptop, Trophy, Users } from 'lucide-react';
 
 export default function Activities() {
   const activities = [
@@ -35,7 +35,7 @@ export default function Activities() {
         className="space-y-4"
       >
         <h2 className="text-4xl font-bold text-emerald-400 flex items-center">
-          <Code className="mr-2 h-8 w-8" />
+          <Laptop className="mr-2 h-8 w-8" aria-hidden />
           活動内容
         </h2>
         <div className="h-1 w-20 bg-emerald-400 rounded"></div>

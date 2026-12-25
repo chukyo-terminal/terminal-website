@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { MapPin, Code } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 
 export default function Location() {
   return (
@@ -14,7 +14,7 @@ export default function Location() {
         className="space-y-4"
       >
         <h2 className="text-4xl font-bold text-emerald-400 flex items-center">
-          <Code className="mr-2 h-8 w-8" />
+          <MapPin className="mr-2 h-8 w-8" aria-hidden />
           活動場所
         </h2>
         <div className="h-1 w-20 bg-emerald-400 rounded"></div>
@@ -29,15 +29,10 @@ export default function Location() {
           className="space-y-4"
         >
           <div className="bg-gray-800 border border-gray-700 rounded-lg p-6 shadow-lg">
-            <div className="flex items-start space-x-3 mb-4">
-              <MapPin className="h-6 w-6 text-emerald-400 mt-1 flex-shrink-0" />
-              <div>
-                <h3 className="text-xl font-bold">11号館4階</h3>
-                <p className="text-gray-400 mt-2">
-                  主な活動場所は11号館4階の共有スペースです。
-                </p>
-              </div>
-            </div>
+            <h3 className="text-xl font-bold">11号館4階</h3>
+            <p className="text-gray-400 mt-2">
+              主な活動場所は11号館4階の共有スペースです。
+            </p>
 
             <div className="mt-6 space-y-3">
               <div className="flex items-center space-x-2">
