@@ -10,9 +10,10 @@
     "lint": "eslint .",
     "lint:fix": "pnpm run lint --fix",
     "next:typegen": "next typegen",
-    "drizzle:push": "drizzle-kit push",
-    "drizzle:generate": "drizzle-kit generate",
-    "drizzle:migrate": "drizzle-kit migrate"
+    "drz:push": "drizzle-kit push",
+    "drz:gen": "drizzle-kit generate",
+    "drz:mig": "drizzle-kit migrate",
+    "prepare-release": "pnpm run drz:gen"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",

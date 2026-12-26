@@ -4,12 +4,16 @@ import Editor from './_components/editor';
 import { PostActionError, syncPostTags, toErrorMessage } from './_lib/post-actions';
 import { PostFormSchema, normalizeDescription } from './_lib/post-form';
 import { db } from '@/lib/drizzle';
-import { postContentsTable, postTagsTable, postsTable, tagsTable, usersTable } from '@/db/schema';
+import {
+  postContentsTable, postShareLinksTable, postTagsTable, postsTable, tagsTable, usersTable,
+} from '@/db/schema';
 import { checkPermission } from '@/lib/auth';
 import { selectManagedImages } from '@/utils/image-queries';
 import { saveUploadedImage } from '@/utils/image-upload';
 import { selectCommentCounts } from '@/utils/post-feedback-queries';
 import { getFirstPublishedAt, publishPostVersion } from '@/utils/post-publish';
+import { isShareLinkDuration } from '@/utils/post-share';
+import { selectActiveShareLink } from '@/utils/post-share-queries';
 import { selectPostVersions } from '@/utils/post-version-queries';
 import { getFiscalYear } from '@/utils/date';
 
@@ -19,6 +23,7 @@ import type { JSX } from 'react';
 import type { Transaction } from './_lib/post-actions';
 import type { PostFormValues, PublishResult, SaveResult } from './_lib/post-form';
 import type { ImageInfo, ManagedImage } from '@/utils/images';
+import type { ShareLink, ShareLinkDuration } from '@/utils/post-share';
 import type { PostVersion } from '@/utils/post-versions';
 import type { ActionResult } from '@/types';
 
@@ -84,7 +89,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     );
   }
 
-  const [firstPublishedAt, postTags, availableTags, commentCounts] = await Promise.all([
+  const [firstPublishedAt, postTags, availableTags, commentCounts, shareLink] = await Promise.all([
     getFirstPublishedAt(db, postId),
     db
       .select({ name: tagsTable.name, slug: tagsTable.slug })
@@ -99,6 +104,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
       .groupBy(tagsTable.id)
       .orderBy(asc(tagsTable.name)),
     selectCommentCounts(postId).then((result) => result.at(0)),
+    latestContent.publishedAt ? null : selectActiveShareLink(postId, latestContent.identifier),
   ]);
   const status = getPostStatus(latestContent.publishedAt, firstPublishedAt);
 
@@ -276,6 +282,85 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     }
   }
 
+  async function handleCreateShareLink(days: ShareLinkDuration): Promise<ActionResult<ShareLink>> {
+    'use server';
+    const permissionError = await checkPermission('user');
+    if (permissionError) {
+      return { ok: false, error: permissionError };
+    }
+    if (!isShareLinkDuration(days)) {
+      return { ok: false, error: '有効期間が正しくありません。' };
+    }
+    try {
+      return await db.transaction(async (tx): Promise<ActionResult<ShareLink>> => {
+        const currentPost = await tx
+          .select({ isPrivate: postsTable.isPrivate })
+          .from(postsTable)
+          .where(eq(postsTable.id, postId))
+          .limit(1)
+          .then((result) => result.at(0));
+        // 同時に発行されても先に発行したリンクが無効にならないよう、版をロックしてから確認する
+        const latest = await getLatestPostContent(tx, postId, { forUpdate: true });
+        if (!currentPost || !latest) {
+          return { ok: false, error: '投稿が見つかりませんでした。' };
+        }
+        if (latest.publishedAt) {
+          return { ok: false, error: '公開されていない変更がないため、共有できません。' };
+        }
+        if (currentPost.isPrivate) {
+          return { ok: false, error: '非公開に設定した記事は共有できません。' };
+        }
+        const activeLink = await selectActiveShareLink(postId, latest.identifier, tx);
+        if (activeLink) {
+          return { ok: true, data: activeLink };
+        }
+        // 有効期限が過ぎたリンクが残っている場合は、新しいトークンで置き換える
+        const link = {
+          token: crypto.randomUUID(),
+          expiresAt: new Date(Date.now() + days * 24 * 60 * 60 * 1000),
+          createdAt: new Date(),
+        };
+        await tx
+          .insert(postShareLinksTable)
+          .values({ postId, postIdentifier: latest.identifier, ...link })
+          .onConflictDoUpdate({
+            target: [postShareLinksTable.postId, postShareLinksTable.postIdentifier],
+            set: link,
+          });
+        return { ok: true, data: { token: link.token, expiresAt: link.expiresAt } };
+      });
+    } catch (e) {
+      console.error('Failed to create share link:', e);
+      return { ok: false, error: '共有リンクを発行できませんでした。' };
+    }
+  }
+
+  async function handleRevokeShareLink(): Promise<ActionResult> {
+    'use server';
+    const permissionError = await checkPermission('user');
+    if (permissionError) {
+      return { ok: false, error: permissionError };
+    }
+    try {
+      return await db.transaction(async (tx): Promise<ActionResult> => {
+        const latest = await getLatestPostContent(tx, postId, { forUpdate: true });
+        if (!latest) {
+          return { ok: false, error: '投稿が見つかりませんでした。' };
+        }
+        await tx
+          .delete(postShareLinksTable)
+          .where(and(
+            eq(postShareLinksTable.postId, postId),
+            eq(postShareLinksTable.postIdentifier, latest.identifier),
+          ));
+        return { ok: true };
+      });
+    } catch (e) {
+      console.error('Failed to revoke share link:', e);
+      return { ok: false, error: '共有リンクを無効にできませんでした。' };
+    }
+  }
+
   async function handleLoadHistory(): Promise<ActionResult<PostVersion[]>> {
     'use server';
     const permissionError = await checkPermission('user');
@@ -382,6 +467,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         expectedYear={getFiscalYear(new Date())}
         firstPublishedAt={firstPublishedAt}
         scheduledPublishAt={latestContent.scheduledPublishAt}
+        shareLink={shareLink}
         lastSavedAt={latestContent.updatedAt}
         availableTags={availableTags}
         commentCount={commentCounts?.commentCount ?? 0}
@@ -390,6 +476,8 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         onPublish={handlePublish}
         onSchedule={handleSchedule}
         onCancelSchedule={handleCancelSchedule}
+        onCreateShareLink={handleCreateShareLink}
+        onRevokeShareLink={handleRevokeShareLink}
         onLoadHistory={handleLoadHistory}
         onSetVersionPrivate={handleSetVersionPrivate}
         onUploadImage={handleUploadImage}

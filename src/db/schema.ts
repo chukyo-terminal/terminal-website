@@ -187,6 +187,38 @@ export const postContentsTable = pgTable(
 
 
 /**
+ * 投稿共有リンクテーブル
+ *
+ * 未公開の版（下書き）を、URL を知っている人だけが閲覧できるようにするためのリンク。版ごとに1つまで発行できる。
+ * 記事ではなく版に対して発行することで、公開後に作成した別の下書きが、以前に発行したリンクで閲覧されないようにする。
+ * 版が公開された後は、リンクを開くと公開ページに転送する。
+ */
+export const postShareLinksTable = pgTable(
+  'post_share_links',
+  {
+    /** 投稿ID */
+    postId: integer('post_id').notNull(),
+    /** 識別子 */
+    postIdentifier: integer('post_identifier').notNull(),
+    /** URL に含めるトークン（推測されないよう、ランダムな UUID を使う） */
+    token: uuid().notNull().unique().defaultRandom(),
+    /** 有効期限 */
+    expiresAt: timestamp('expires_at', { mode: 'date', precision: 3, withTimezone: true }).notNull(),
+    /** 作成日時 */
+    createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'post_share_links_post_content_fk',
+      columns: [table.postId, table.postIdentifier],
+      foreignColumns: [postContentsTable.postId, postContentsTable.identifier],
+    }).onDelete('cascade'),
+    primaryKey({ columns: [table.postId, table.postIdentifier] }),
+  ],
+);
+
+
+/**
  * 投稿レビューテーブル
  *
  * UPDATEは想定されない。
