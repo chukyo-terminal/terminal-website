@@ -52,6 +52,11 @@ function createLoginUrl(request: NextRequest): URL {
 
 
 export async function proxy(request: NextRequest) {
+  // Server Action は、転送すると権限がない理由が画面に届かないため、それぞれの処理での検証（`checkPermission`）に任せる
+  if (request.method === 'POST' && request.headers.has('Next-Action')) {
+    return NextResponse.next();
+  }
+
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   const pathSegments = new PathSegmentReader(request.nextUrl.pathname);
 
