@@ -7,6 +7,7 @@ import {
   CalendarDays, ExternalLink, FilePlus2, Images, MessageSquare, Plus, Search, SearchX, Tags, UserRound, X,
 } from 'lucide-react';
 
+import { ReviewStatusBadge } from '../../reviews/_components/review-status';
 import { PostStatusBadge, PrivateBadge, ScheduledBadge } from './post-status-badge';
 import { formatDate, formatDateTime, formatRelativeTime } from '../_lib/date-format';
 import {
@@ -96,6 +97,7 @@ function PostCard({
           <div className="flex flex-wrap items-center gap-2">
             <PostStatusBadge status={post.status} />
             {post.isPrivate && <PrivateBadge />}
+            {post.reviewStatus && <ReviewStatusBadge status={post.reviewStatus} />}
             {post.scheduledPublishAt && <ScheduledBadge scheduledAt={post.scheduledPublishAt} />}
           </div>
           <h2 className="text-lg leading-snug font-bold break-words text-gray-100 group-hover:text-emerald-300">

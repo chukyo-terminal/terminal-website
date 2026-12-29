@@ -10,10 +10,17 @@ import {
   postContentsTable, postShareLinksTable, postTagsTable, postsTable, tagsTable, usersTable,
 } from '@/db/schema';
 import { checkPermission, requirePermission, shouldShowAdminFeatures } from '@/lib/auth';
+import { loadOrganization } from '@/lib/organization';
+import { getReviewOptions } from '@/lib/review-routing';
 import { selectManagedImages } from '@/utils/image-queries';
 import { saveUploadedImage } from '@/utils/image-upload';
 import { selectCommentCounts } from '@/utils/post-feedback-queries';
-import { getFirstPublishedAt, lockPost, publishPostVersion, selectLatestPostContent } from '@/utils/post-publish';
+import {
+  ReviewRequiredError, getFirstPublishedAt, isVersionApproved, lockPost, publishPostVersion, selectLatestPostContent,
+} from '@/utils/post-publish';
+import {
+  PostReviewError, invalidateReview, requestReview, selectReviewSummary, withdrawReview,
+} from '@/utils/post-review';
 import { isShareLinkDuration } from '@/utils/post-share';
 import { selectActiveShareLink } from '@/utils/post-share-queries';
 import { selectPostVersions } from '@/utils/post-version-queries';
@@ -26,6 +33,7 @@ import type { PostFormValues, PublishResult, SaveResult } from './_lib/post-form
 import type { ImageInfo, ManagedImage } from '@/utils/images';
 import type { ShareLink, ShareLinkDuration } from '@/utils/post-share';
 import type { PostVersion } from '@/utils/post-versions';
+import type { ReviewOptions, ReviewSubmission } from '@/utils/review';
 import type { ActionResult } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -35,6 +43,22 @@ export const dynamic = 'force-dynamic';
  * 公開予約の日時として指定できる、現在時刻からの最短の時間（ms）。
  */
 const MIN_SCHEDULE_DELAY = 60 * 1000;
+
+
+/**
+ * レビューを依頼するときの選択肢を読み込む。
+ *
+ * @param authorId - 執筆者の会員ID
+ * @returns 選択肢。組織の情報を読み込めない場合は `null`
+ */
+async function loadReviewOptions(authorId: string | null): Promise<ReviewOptions | null> {
+  try {
+    return getReviewOptions(await loadOrganization(), authorId);
+  } catch (e) {
+    console.error('Failed to load organization from LDAP:', e);
+    return null;
+  }
+}
 
 
 export default async function PostEditPage({ params }: { params: Promise<{ postId: string }> }): Promise<JSX.Element> {
@@ -49,6 +73,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         slug: postsTable.slug,
         isPrivate: postsTable.isPrivate,
         authorId: postsTable.authorId,
+        authorMemberId: usersTable.memberId,
         authorName: usersTable.name,
         authorDisplayName: usersTable.displayName,
       })
@@ -69,10 +94,11 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     );
   }
 
-  const [isAdmin, firstPublishedAt, postTags] = await Promise.all([
+  const [isAdmin, firstPublishedAt, postTags, review] = await Promise.all([
     shouldShowAdminFeatures(),
     getFirstPublishedAt(db, postId),
     selectPostTags(db, postId),
+    latestContent.publishedAt ? null : selectReviewSummary(postId, latestContent.identifier),
   ]);
   const status = getPostStatus(latestContent.publishedAt, firstPublishedAt);
   const author = post.authorDisplayName || post.authorName;
@@ -94,12 +120,13 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
           status={status}
           firstPublishedAt={firstPublishedAt}
           scheduledPublishAt={latestContent.scheduledPublishAt}
+          review={review}
         />
       </div>
     );
   }
 
-  const [availableTags, commentCounts, shareLink] = await Promise.all([
+  const [availableTags, commentCounts, shareLink, reviewOptions] = await Promise.all([
     db
       .select({ name: tagsTable.name, slug: tagsTable.slug, postCount: count(postTagsTable.postId) })
       .from(tagsTable)
@@ -108,6 +135,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
       .orderBy(asc(tagsTable.name)),
     isAdmin ? selectCommentCounts(postId).then((result) => result.at(0)) : undefined,
     isAdmin && !latestContent.publishedAt ? selectActiveShareLink(postId, latestContent.identifier) : null,
+    loadReviewOptions(post.authorMemberId),
   ]);
 
   async function handleSave(values: PostFormValues): Promise<SaveResult> {
@@ -166,10 +194,12 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
             .where(and(eq(postContentsTable.postId, postId), eq(postContentsTable.identifier, latest.identifier)));
         }
 
-        // 予約していた内容が変わった場合は、予約を取り消す（変更後の内容は改めて予約してもらう）。
-        // 管理者は公開後も設定を変更できるため、管理者による設定だけの変更では取り消さない
-        const isScheduleCanceled = latest.scheduledPublishAt !== null
+        // 公開前の内容が変わった場合は、レビューの依頼（承認を含む）を無効にし、公開予約も取り消す。
+        // 管理者は公開後も設定を変更できるため、管理者による設定だけの変更では無効にしない
+        const isUnpublishedVersionChanged = !latest.publishedAt
           && (isContentChanged || (isSettingsChanged && !permission.isAdmin));
+        const isReviewInvalidated = isUnpublishedVersionChanged && await invalidateReview(tx, postId, latest.identifier);
+        const isScheduleCanceled = isUnpublishedVersionChanged && latest.scheduledPublishAt !== null;
         if (isScheduleCanceled) {
           await tx
             .update(postContentsTable)
@@ -185,7 +215,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
           await syncPostTags(tx, postId, data.tags);
         }
 
-        return { ok: true, savedAt: new Date(), isScheduleCanceled };
+        return { ok: true, savedAt: new Date(), isScheduleCanceled, isReviewInvalidated };
       });
     } catch (e) {
       if (!(e instanceof PostActionError)) {
@@ -197,9 +227,9 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
 
   async function handlePublish(): Promise<PublishResult> {
     'use server';
-    const permissionError = await checkPermission('admin');
-    if (permissionError) {
-      return { ok: false, error: permissionError };
+    const permission = await checkPostPermission(postId);
+    if (!permission.ok) {
+      return permission;
     }
     try {
       return await db.transaction(async (tx): Promise<PublishResult> => {
@@ -224,7 +254,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         };
       });
     } catch (e) {
-      if (!(e instanceof PostActionError)) {
+      if (!(e instanceof PostActionError || e instanceof ReviewRequiredError)) {
         console.error('Failed to publish post:', e);
       }
       return { ok: false, error: toErrorMessage(e, '公開に失敗しました。') };
@@ -233,9 +263,9 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
 
   async function handleSchedule(scheduledAtText: string): Promise<ActionResult<Date>> {
     'use server';
-    const permissionError = await checkPermission('admin');
-    if (permissionError) {
-      return { ok: false, error: permissionError };
+    const permission = await checkPostPermission(postId);
+    if (!permission.ok) {
+      return permission;
     }
     const scheduledAt = new Date(scheduledAtText);
     if (Number.isNaN(scheduledAt.getTime()) || scheduledAt.getTime() < Date.now() + MIN_SCHEDULE_DELAY) {
@@ -251,6 +281,9 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         if (latest.publishedAt) {
           return { ok: false, error: '公開されていない変更がないため、予約できません。' };
         }
+        if (!(await isVersionApproved(tx, postId, latest.identifier))) {
+          throw new ReviewRequiredError();
+        }
         await tx
           .update(postContentsTable)
           .set({ scheduledPublishAt: scheduledAt })
@@ -258,16 +291,18 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         return { ok: true, data: scheduledAt };
       });
     } catch (e) {
-      console.error('Failed to schedule post:', e);
-      return { ok: false, error: '公開を予約できませんでした。' };
+      if (!(e instanceof ReviewRequiredError)) {
+        console.error('Failed to schedule post:', e);
+      }
+      return { ok: false, error: toErrorMessage(e, '公開を予約できませんでした。') };
     }
   }
 
   async function handleCancelSchedule(): Promise<ActionResult> {
     'use server';
-    const permissionError = await checkPermission('admin');
-    if (permissionError) {
-      return { ok: false, error: permissionError };
+    const permission = await checkPostPermission(postId);
+    if (!permission.ok) {
+      return permission;
     }
     try {
       return await db.transaction(async (tx): Promise<ActionResult> => {
@@ -276,7 +311,10 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         if (!latest) {
           return { ok: false, error: '投稿が見つかりませんでした。' };
         }
-        if (latest.publishedAt === null && latest.scheduledPublishAt !== null) {
+        if (latest.publishedAt) {
+          return { ok: false, error: '予約の日時を過ぎたため、既に公開されています。' };
+        }
+        if (latest.scheduledPublishAt !== null) {
           await tx
             .update(postContentsTable)
             .set({ scheduledPublishAt: null })
@@ -287,6 +325,45 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     } catch (e) {
       console.error('Failed to cancel scheduled post:', e);
       return { ok: false, error: '予約を取り消せませんでした。' };
+    }
+  }
+
+  async function handleRequestReview(submission: ReviewSubmission): Promise<ActionResult> {
+    'use server';
+    const permission = await checkPostPermission(postId);
+    if (!permission.ok) {
+      return permission;
+    }
+    if (submission.route !== 'ordinary' && submission.route !== 'organizational') {
+      return { ok: false, error: '入力内容が正しくありません。' };
+    }
+    try {
+      await requestReview(postId, permission.account, submission);
+      return { ok: true };
+    } catch (e) {
+      if (e instanceof PostReviewError) {
+        return { ok: false, error: e.message };
+      }
+      console.error('Failed to request review:', e);
+      return { ok: false, error: 'レビューを依頼できませんでした。' };
+    }
+  }
+
+  async function handleWithdrawReview(): Promise<ActionResult> {
+    'use server';
+    const permission = await checkPostPermission(postId);
+    if (!permission.ok) {
+      return permission;
+    }
+    try {
+      await withdrawReview(postId);
+      return { ok: true };
+    } catch (e) {
+      if (e instanceof PostReviewError) {
+        return { ok: false, error: e.message };
+      }
+      console.error('Failed to withdraw review:', e);
+      return { ok: false, error: '依頼を取り下げられませんでした。' };
     }
   }
 
@@ -466,6 +543,8 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         firstPublishedAt={firstPublishedAt}
         scheduledPublishAt={latestContent.scheduledPublishAt}
         shareLink={shareLink}
+        review={review}
+        reviewOptions={reviewOptions}
         lastSavedAt={latestContent.updatedAt}
         availableTags={availableTags}
         commentCount={commentCounts?.commentCount ?? 0}
@@ -474,6 +553,8 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         onPublish={handlePublish}
         onSchedule={handleSchedule}
         onCancelSchedule={handleCancelSchedule}
+        onRequestReview={handleRequestReview}
+        onWithdrawReview={handleWithdrawReview}
         onCreateShareLink={handleCreateShareLink}
         onRevokeShareLink={handleRevokeShareLink}
         onLoadHistory={handleLoadHistory}

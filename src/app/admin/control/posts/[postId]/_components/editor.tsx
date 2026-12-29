@@ -13,15 +13,18 @@ import { z } from 'zod';
 
 import Modal from '@/components/elements/modal';
 import { MAX_IMAGE_FILES_PER_UPLOAD, toImageMarkdown, uploadImageFiles, validateImageFile } from '@/utils/images';
+import { isActiveReviewStatus } from '@/utils/review';
 
 import { formatDateTime as formatJstDateTime } from '../../_lib/date-format';
 import { PostStatusBadge, PrivateBadge } from '../../_components/post-status-badge';
+import { ReviewProgress, ReviewStatusBadge } from '../../../reviews/_components/review-status';
 
 import HistoryDialog from './history-dialog';
 import ImagePickerDialog from './image-picker-dialog';
 import MarkdownEditor from './markdown-editor';
 import MarkdownPreview from './markdown-preview';
 import MarkdownToolbar from './markdown-toolbar';
+import ReviewRequestForm from './review-request-form';
 import ShareDialog from './share-dialog';
 import ShortcutHelpModal from './shortcut-help-modal';
 import TagInput from './tag-input';
@@ -43,6 +46,7 @@ import type { PostFormValues, PostStatus, PublishResult, SaveResult, TagOption }
 import type { ManagedImage, UploadImageAction } from '@/utils/images';
 import type { ShareLink, ShareLinkDuration } from '@/utils/post-share';
 import type { PostVersion } from '@/utils/post-versions';
+import type { ReviewOptions, ReviewSubmission, ReviewSummary } from '@/utils/review';
 import type { ActionResult } from '@/types';
 
 
@@ -273,7 +277,7 @@ type EditorProperties = {
   initialValues: PostFormValues;
   /** 著者の表示名 */
   author: string;
-  /** 管理者向けの操作（公開・限定共有・コメント管理など）を表示するかどうか */
+  /** 管理者向けの操作（限定共有・コメント管理など）を表示するかどうか */
   isAdmin: boolean;
   status: PostStatus;
   /** 公開年度（未公開の場合は `null`） */
@@ -286,6 +290,10 @@ type EditorProperties = {
   scheduledPublishAt: Date | null;
   /** 未公開の内容に対して発行した、有効な共有リンク（発行していない場合は `null`） */
   shareLink: ShareLink | null;
+  /** 未公開の内容に対する最新のレビュー（依頼していない場合や、公開済みの場合は `null`） */
+  review: ReviewSummary | null;
+  /** レビューを依頼するときの選択肢（組織の情報を読み込めない場合は `null`） */
+  reviewOptions: ReviewOptions | null;
   /** 最後に保存された日時 */
   lastSavedAt: Date;
   /** 既存のタグ（タグの入力候補） */
@@ -300,6 +308,10 @@ type EditorProperties = {
   onSchedule: (scheduledAt: string) => Promise<ActionResult<Date>>;
   /** 公開予約を取り消す */
   onCancelSchedule: () => Promise<ActionResult>;
+  /** 未公開の内容のレビューを依頼する */
+  onRequestReview: (submission: ReviewSubmission) => Promise<ActionResult>;
+  /** レビューの依頼を取り下げる */
+  onWithdrawReview: () => Promise<ActionResult>;
   /** 未公開の内容の共有リンクを、指定した有効期間（日数）で発行する */
   onCreateShareLink: (days: ShareLinkDuration) => Promise<ActionResult<ShareLink>>;
   /** 共有リンクを無効にする */
@@ -332,6 +344,8 @@ export default function Editor({
   firstPublishedAt,
   scheduledPublishAt,
   shareLink,
+  review,
+  reviewOptions,
   lastSavedAt,
   availableTags,
   commentCount,
@@ -340,6 +354,8 @@ export default function Editor({
   onPublish,
   onSchedule,
   onCancelSchedule,
+  onRequestReview,
+  onWithdrawReview,
   onCreateShareLink,
   onRevokeShareLink,
   onLoadHistory,
@@ -356,13 +372,13 @@ export default function Editor({
   const [values, setValues] = useState(initialValues);
   const [savedValues, setSavedValues] = useState(initialValues);
   const [lastSaved, setLastSaved] = useState(lastSavedAt);
-  const [busyAction, setBusyAction] = useState<'save' | 'publish' | 'schedule' | null>(null);
+  const [busyAction, setBusyAction] = useState<'save' | 'publish' | 'schedule' | 'review' | null>(null);
   const [cursor, setCursor] = useState<CursorInfo>({ line: 1, column: 1, selectedLength: 0 });
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [isScrollSyncEnabled, setIsScrollSyncEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [openedModal, setOpenedModal] = useState<
-    'publish' | 'schedule' | 'share' | 'help' | 'history' | 'image' | null
+    'publish' | 'schedule' | 'review' | 'share' | 'help' | 'history' | 'image' | null
   >(null);
   const [scheduleInput, setScheduleInput] = useState('');
   const [scheduleMinInput, setScheduleMinInput] = useState('');
@@ -374,7 +390,10 @@ export default function Editor({
 
   const draftStorageKey = getDraftStorageKey(postId);
   const isDirty = !isSamePostFormValues(values, savedValues);
-  const canPublish = isDirty || status !== 'published';
+  const hasUnpublishedChanges = isDirty || status !== 'published';
+  const hasActiveReview = review !== null && isActiveReviewStatus(review.status);
+  // 承認されるのは保存済みの内容なので、未保存の変更があるうちは公開できない
+  const canPublish = !isDirty && review?.status === 'approved';
   // スラッグ・非公開設定・タグは保存した時点で公開ページに反映されるため、公開済みの記事では管理者だけが変更できる
   const canEditSettings = isAdmin || status === 'draft';
   const isUploadingImage = uploadingImageCount > 0;
@@ -561,6 +580,16 @@ export default function Editor({
       return false;
     }
     const snapshot: PostFormValues = { ...values, description: normalizeDescription(values.description) };
+    const isContentChanged = snapshot.title !== savedValues.title
+      || snapshot.description !== savedValues.description
+      || snapshot.content !== savedValues.content;
+    // 管理者による設定（スラッグ・非公開設定・タグ）だけの変更では、レビューは無効にならない
+    if (
+      hasActiveReview && (isContentChanged || !isAdmin)
+      && !globalThis.confirm('保存すると、レビューの依頼（承認を含む）は無効になります。保存しますか？')
+    ) {
+      return false;
+    }
     setBusyAction('save');
     try {
       const result = await onSave(snapshot);
@@ -572,9 +601,15 @@ export default function Editor({
       setLastSaved(result.savedAt);
       setStoredDraft(null);
       removeStorage(draftStorageKey);
+      const canceledItems = [
+        result.isReviewInvalidated && 'レビューの依頼',
+        result.isScheduleCanceled && '公開予約',
+      ].filter(Boolean);
       setToast({
         type: 'success',
-        message: result.isScheduleCanceled ? '保存しました。内容が変わったため、公開予約を取り消しました。' : '保存しました。',
+        message: canceledItems.length > 0
+          ? `保存しました。内容が変わったため、${canceledItems.join('と')}を取り消しました。`
+          : '保存しました。',
       });
       router.refresh();
       return true;
@@ -588,17 +623,10 @@ export default function Editor({
   }
 
   /**
-   * 記事を公開する。未保存の変更がある場合は、保存してから公開する。
+   * 記事を公開する。
    */
   async function publish(): Promise<void> {
     setOpenedModal(null);
-    if (isUploadingImage) {
-      setToast({ type: 'error', message: '画像のアップロードが終わってから公開してください。' });
-      return;
-    }
-    if (isDirty && !(await save())) {
-      return;
-    }
     setBusyAction('publish');
     try {
       const result = await onPublish();
@@ -623,22 +651,13 @@ export default function Editor({
    * 公開予約の日時を入力する画面を開く。
    */
   function openScheduleDialog(): void {
-    if (isUploadingImage) {
-      setToast({ type: 'error', message: '画像のアップロードが終わってから予約してください。' });
-      return;
-    }
-    const firstError = Object.values(fieldErrors).at(0);
-    if (firstError) {
-      setToast({ type: 'error', message: firstError });
-      return;
-    }
     setScheduleInput(scheduledPublishAt ? toDateTimeLocalValue(scheduledPublishAt) : getDefaultScheduleInput());
     setScheduleMinInput(toDateTimeLocalValue(new Date(Date.now() + MIN_SCHEDULE_DELAY_MS)));
     setOpenedModal('schedule');
   }
 
   /**
-   * 公開を予約する。未保存の変更がある場合は、保存してから予約する。
+   * 公開を予約する。
    */
   async function schedule(): Promise<void> {
     const scheduledAt = new Date(scheduleInput);
@@ -651,9 +670,6 @@ export default function Editor({
       return;
     }
     setOpenedModal(null);
-    if (isDirty && !(await save())) {
-      return;
-    }
     setBusyAction('schedule');
     try {
       const result = await onSchedule(scheduledAt.toISOString());
@@ -694,11 +710,11 @@ export default function Editor({
   }
 
   /**
-   * 公開の確認画面を開く。
+   * レビューを依頼する画面を開く。
    */
-  function openPublishDialog(): void {
+  function openReviewDialog(): void {
     if (isUploadingImage) {
-      setToast({ type: 'error', message: '画像のアップロードが終わってから公開してください。' });
+      setToast({ type: 'error', message: '画像のアップロードが終わってから依頼してください。' });
       return;
     }
     const firstError = Object.values(fieldErrors).at(0);
@@ -706,6 +722,64 @@ export default function Editor({
       setToast({ type: 'error', message: firstError });
       return;
     }
+    if (!reviewOptions) {
+      setToast({ type: 'error', message: '組織の情報を読み込めなかったため、依頼できません。時間をおいて再読み込みしてください。' });
+      return;
+    }
+    setOpenedModal('review');
+  }
+
+  /**
+   * レビューを依頼する。未保存の変更がある場合は、保存してから依頼する。
+   *
+   * @param submission - 依頼するときに選んだ内容
+   */
+  async function submitReviewRequest(submission: ReviewSubmission): Promise<void> {
+    setOpenedModal(null);
+    if (isDirty && !(await save())) {
+      return;
+    }
+    setBusyAction('review');
+    try {
+      const result = await onRequestReview(submission);
+      setToast(result.ok
+        ? { type: 'success', message: 'レビューを依頼しました。' }
+        : { type: 'error', message: result.error });
+      router.refresh();
+    } catch (e) {
+      console.error('Failed to request review:', e);
+      setToast({ type: 'error', message: '依頼できませんでした。通信状況を確認してください。' });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  /**
+   * レビューの依頼を取り下げる。
+   */
+  async function withdrawReviewRequest(): Promise<void> {
+    if (!globalThis.confirm('レビューの依頼を取り下げますか？ これまでの承認は無効になります。')) {
+      return;
+    }
+    setBusyAction('review');
+    try {
+      const result = await onWithdrawReview();
+      setToast(result.ok
+        ? { type: 'success', message: 'レビューの依頼を取り下げました。' }
+        : { type: 'error', message: result.error });
+      router.refresh();
+    } catch (e) {
+      console.error('Failed to withdraw review:', e);
+      setToast({ type: 'error', message: '取り下げられませんでした。通信状況を確認してください。' });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  /**
+   * 公開の確認画面を開く。
+   */
+  function openPublishDialog(): void {
     // 初回の公開時のみ、既定で告知用の投稿画面を開く
     setShouldShare(status === 'draft');
     setOpenedModal('publish');
@@ -952,6 +1026,55 @@ export default function Editor({
         </div>
       )}
 
+      {/* レビュー */}
+      <section
+        aria-label="レビュー"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-gray-700 px-4 py-3 text-sm"
+      >
+        <h2 className="font-medium">レビュー</h2>
+        {review && (
+          <>
+            <ReviewStatusBadge status={review.status} />
+            {hasActiveReview && <ReviewProgress route={review.route} stage={review.stage} status={review.status} />}
+            <Link href={`/admin/control/reviews/${review.id}`} className="text-emerald-400 hover:underline">
+              詳細
+            </Link>
+          </>
+        )}
+        {hasActiveReview ? (
+          <button
+            type="button"
+            onClick={withdrawReviewRequest}
+            disabled={busyAction !== null}
+            className={
+              'rounded border border-gray-600 px-3 py-1.5 text-gray-300 enabled:hover:bg-gray-800 '
+              + 'disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto'
+            }
+          >
+            取り下げる
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={openReviewDialog}
+            disabled={!hasUnpublishedChanges || busyAction !== null || isUploadingImage}
+            title={hasUnpublishedChanges ? undefined : '公開されていない変更はありません'}
+            className={
+              'inline-flex items-center gap-1.5 rounded bg-emerald-600 px-3 py-1.5 font-medium text-white '
+              + 'enabled:hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto'
+            }
+          >
+            {busyAction === 'review' && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
+            レビューを依頼
+          </button>
+        )}
+        {review?.rejection && (
+          <p className="w-full whitespace-pre-line text-red-200">
+            {review.rejection.userName}: {review.rejection.comment}
+          </p>
+        )}
+      </section>
+
       {/* 記事の情報 */}
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <div className="flex flex-col gap-4">
@@ -1154,48 +1277,36 @@ export default function Editor({
                 : <Save className="h-4 w-4" aria-hidden />}
               {busyAction === 'save' ? '保存中…' : '保存'}
             </button>
-            {isAdmin && (
-              <>
-                <button
-                  type="button"
-                  onClick={openScheduleDialog}
-                  disabled={!canPublish || busyAction !== null || isUploadingImage}
-                  title={
-                    isUploadingImage
-                      ? '画像のアップロードが終わるまで予約できません'
-                      : (canPublish ? undefined : '公開されていない変更はありません')
-                  }
-                  className={
-                    'inline-flex items-center gap-1.5 rounded border border-blue-500/60 px-3 py-1.5 text-sm font-medium '
-                    + 'text-blue-200 enabled:hover:bg-blue-950 disabled:cursor-not-allowed disabled:opacity-50'
-                  }
-                >
-                  {busyAction === 'schedule'
-                    ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
-                    : <CalendarClock className="h-4 w-4" aria-hidden />}
-                  {scheduledPublishAt ? '予約を変更' : '予約公開'}
-                </button>
-                <button
-                  type="button"
-                  onClick={openPublishDialog}
-                  disabled={!canPublish || busyAction !== null || isUploadingImage}
-                  title={
-                    isUploadingImage
-                      ? '画像のアップロードが終わるまで公開できません'
-                      : (canPublish ? undefined : '公開されていない変更はありません')
-                  }
-                  className={
-                    'inline-flex items-center gap-1.5 rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white '
-                    + 'enabled:hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
-                  }
-                >
-                  {busyAction === 'publish'
-                    ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
-                    : <Send className="h-4 w-4" aria-hidden />}
-                  {status === 'draft' ? '公開' : '更新を公開'}
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              onClick={openScheduleDialog}
+              disabled={!canPublish || busyAction !== null}
+              title={canPublish ? undefined : 'レビューで承認されると予約できます'}
+              className={
+                'inline-flex items-center gap-1.5 rounded border border-blue-500/60 px-3 py-1.5 text-sm font-medium '
+                + 'text-blue-200 enabled:hover:bg-blue-950 disabled:cursor-not-allowed disabled:opacity-50'
+              }
+            >
+              {busyAction === 'schedule'
+                ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
+                : <CalendarClock className="h-4 w-4" aria-hidden />}
+              {scheduledPublishAt ? '予約を変更' : '予約公開'}
+            </button>
+            <button
+              type="button"
+              onClick={openPublishDialog}
+              disabled={!canPublish || busyAction !== null}
+              title={canPublish ? undefined : 'レビューで承認されると公開できます'}
+              className={
+                'inline-flex items-center gap-1.5 rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white '
+                + 'enabled:hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
+              }
+            >
+              {busyAction === 'publish'
+                ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
+                : <Send className="h-4 w-4" aria-hidden />}
+              {status === 'draft' ? '公開' : '更新を公開'}
+            </button>
           </div>
         </div>
       </section>
@@ -1227,6 +1338,22 @@ export default function Editor({
         </div>
       )}
 
+      {/* レビューの依頼 */}
+      <Modal
+        isOpen={openedModal === 'review'}
+        onRequestClose={() => setOpenedModal(null)}
+        contentLabel="レビューの依頼"
+      >
+        {reviewOptions && (
+          <ReviewRequestForm
+            options={reviewOptions}
+            hasUnsavedChanges={isDirty}
+            onSubmit={submitReviewRequest}
+            onCancel={() => setOpenedModal(null)}
+          />
+        )}
+      </Modal>
+
       {/* 公開の確認 */}
       <Modal
         isOpen={openedModal === 'publish'}
@@ -1237,7 +1364,6 @@ export default function Editor({
           <p>
             「{values.title}」を{status === 'draft' ? '公開' : '更新'}します。よろしいですか？
           </p>
-          {isDirty && <p className="text-amber-300">未保存の変更は、保存してから公開されます。</p>}
           {scheduledPublishAt && (
             <p className="text-amber-300">
               公開予約（{formatJstDateTime(scheduledPublishAt)}）は取り消され、すぐに公開されます。
@@ -1286,7 +1412,6 @@ export default function Editor({
           {scheduledPublishAt && (
             <p className="text-blue-200">現在の予約: {formatJstDateTime(scheduledPublishAt)}</p>
           )}
-          {isDirty && <p className="text-amber-300">未保存の変更は、保存してから予約されます。</p>}
           <label className="flex flex-col gap-1">
             <span className="text-gray-300">公開日時（この端末のタイムゾーンで入力してください。日本では日本標準時）</span>
             <input

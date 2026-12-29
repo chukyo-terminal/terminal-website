@@ -3,6 +3,7 @@ import { DatabaseError } from 'pg';
 import { PostgresError } from 'pg-error-enum';
 
 import { postTagsTable, tagsTable } from '@/db/schema';
+import { ReviewRequiredError } from '@/utils/post-publish';
 
 import type { db } from '@/lib/drizzle';
 import type { PostTag } from './post-form';
@@ -46,7 +47,7 @@ function getViolatedUniqueConstraint(e: unknown): string | null {
  * @returns 表示するメッセージ
  */
 export function toErrorMessage(e: unknown, fallback: string): string {
-  if (e instanceof PostActionError) {
+  if (e instanceof PostActionError || e instanceof ReviewRequiredError) {
     return e.message;
   }
   switch (getViolatedUniqueConstraint(e)) {

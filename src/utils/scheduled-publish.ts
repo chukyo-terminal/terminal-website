@@ -1,8 +1,10 @@
-import { and, asc, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte } from 'drizzle-orm';
 
 import { postContentsTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
-import { lockPost, publishPostVersion, selectLatestPostContent } from '@/utils/post-publish';
+import {
+  isVersionApproved, lockPost, publishPostVersion, selectLatestPostContent,
+} from '@/utils/post-publish';
 
 
 /**
@@ -79,6 +81,15 @@ export async function publishDueScheduledPosts(now: Date = new Date()): Promise<
         // ロックを待つ間に、公開・予約の変更・予約の取り消しが行われた場合は何もしない
         if (latest?.identifier !== identifier || latest.publishedAt || !latest.scheduledPublishAt
           || latest.scheduledPublishAt > now) {
+          return false;
+        }
+        if (!(await isVersionApproved(tx, postId, identifier))) {
+          // 承認されていない内容は公開せず、確認のたびに失敗しないよう予約を取り消す
+          await tx
+            .update(postContentsTable)
+            .set({ scheduledPublishAt: null })
+            .where(and(eq(postContentsTable.postId, postId), eq(postContentsTable.identifier, identifier)));
+          console.warn(`Canceled the scheduled publication of post ${postId} because it is not approved.`);
           return false;
         }
         await publishPostVersion(tx, postId, identifier, latest.scheduledPublishAt);

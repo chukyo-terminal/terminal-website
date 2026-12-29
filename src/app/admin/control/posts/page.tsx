@@ -7,6 +7,7 @@ import { postContentsTable, postTagsTable, postsTable, tagsTable, usersTable } f
 import { requirePermission, shouldShowAdminFeatures } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 import { selectCommentCounts } from '@/utils/post-feedback-queries';
+import { selectActiveReviewStatuses } from '@/utils/post-review';
 import { getFiscalYear } from '@/utils/date';
 
 import type { JSX } from 'react';
@@ -22,7 +23,7 @@ export default async function PostManagementPage({
 }): Promise<JSX.Element> {
   await requirePermission('member');
   const isAdmin = await shouldShowAdminFeatures();
-  const [latestContents, firstPublications, postTags, commentCounts] = await Promise.all([
+  const [latestContents, firstPublications, postTags, commentCounts, reviewStatuses] = await Promise.all([
     // 各投稿の最新の版
     db
       .selectDistinctOn([postsTable.id], {
@@ -57,6 +58,8 @@ export default async function PostManagementPage({
       .orderBy(asc(tagsTable.name)),
     // 各投稿のコメント数
     selectCommentCounts(),
+    // 各投稿の最新の版に対するレビューの状態
+    selectActiveReviewStatuses(),
   ]);
 
   const firstPublishedAtByPost = new Map(firstPublications.map((row) => [row.postId, row.publishedAt]));
@@ -81,6 +84,7 @@ export default async function PostManagementPage({
       updatedAt: content.updatedAt,
       firstPublishedAt,
       scheduledPublishAt: content.scheduledPublishAt,
+      reviewStatus: reviewStatuses.get(content.id) ?? null,
       commentCount: commentCountsByPost.get(content.id)?.commentCount ?? 0,
       unrepliedCommentCount: commentCountsByPost.get(content.id)?.unrepliedCount ?? 0,
       // 記事の URL の年度は、初めて公開された日時で決まる
