@@ -51,12 +51,14 @@ export async function findAccount(userId: number): Promise<Account | null> {
 /**
  * Kerberos でログインした会員の情報を LDAP から取得して保存し、管理画面を利用できるユーザーを返す。
  *
+ * 初めてログインした在籍中の会員は、ユーザーとして登録する。
+ *
  * @param principal - 検証したチケットの principal
- * @returns ユーザー。会員やユーザーが見つからない場合や、管理画面を利用できない場合は `null`
+ * @returns ユーザー。会員が見つからない場合や、管理画面を利用できない場合は `null`
  * @throws LDAP から取得できない場合
  */
 export async function findAccountByPrincipal(principal: string): Promise<Account | null> {
   const member = await findMemberByPrincipal(principal);
-  const userId = member && await saveMember(member);
+  const userId = member && await saveMember(member, { shouldRegister: true });
   return userId === null ? null : await findAccount(userId);
 }

@@ -31,7 +31,7 @@ export const roleEnum = pgEnum('ROLE', [
 /**
  * ユーザー情報テーブル
  *
- * LDAP（cut-auth）の会員のうち、管理画面を利用するユーザーを保存する。会員の情報（会員ID・CU_ID・氏名・メールアドレス・在籍状況）は
+ * LDAP（cut-auth）の会員のうち、管理画面を利用するユーザーを保存する（初めてログインしたときに追加する）。会員の情報（会員ID・CU_ID・氏名・メールアドレス・在籍状況）は
  * LDAP の写しで、ログイン時と定期的な同期で上書きする。表示名・ロール・有効性フラグは、このサイトで管理する。
  * 他のテーブルからは、LDAP の会員IDではなく `id` で参照する（LDAP から会員がいなくなっても、投稿などを残すため）。
  *
@@ -45,8 +45,8 @@ export const usersTable = pgTable(
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     /** LDAP の会員ID（`uid`。会員と対応付ける前は `null`） */
     memberId: varchar('member_id', { length: 64 }).unique(),
-    /** CU_ID */
-    cuId: char('cu_id', { length: 7 }).notNull().unique(),
+    /** CU_ID（LDAP に登録されていない場合や、ほかのユーザーと重複する場合は `null`） */
+    cuId: char('cu_id', { length: 7 }).unique(),
     /** 氏名 */
     name: text().notNull(),
     /** 表示名 */

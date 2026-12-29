@@ -309,7 +309,7 @@ export default function UserManager({
                     type="text"
                     name="cuId"
                     className="mt-1 block w-full rounded border border-gray-500 px-3 py-2 text-gray-500 cursor-not-allowed"
-                    value={user.cuId}
+                    value={user.cuId ?? ''}
                     readOnly
                     disabled
                   />

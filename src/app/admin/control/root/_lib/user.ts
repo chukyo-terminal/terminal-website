@@ -20,7 +20,7 @@ export type UserRole = (typeof USER_ROLES)[number];
  */
 export type User = {
   id: number;
-  cuId: string;
+  cuId: string | null;
   name: string;
   displayName: string | null;
   email: string | null;

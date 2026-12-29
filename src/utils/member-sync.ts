@@ -3,6 +3,7 @@ import { and, eq, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { usersTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
 import { fetchMembers, isLdapConfigured } from '@/lib/ldap';
+import { isCurrentMembershipStatus } from '@/utils/membership';
 
 import type { LdapMember } from '@/lib/ldap';
 
@@ -54,15 +55,78 @@ function getMemberSyncInterval(): number {
 
 
 /**
+ * トランザクション内でクエリを実行するオブジェクト。
+ */
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+
+/**
+ * CU_ID が、ほかのユーザーに使われているかどうかを判定する。
+ *
+ * @param tx - トランザクション
+ * @param cuId - CU_ID
+ * @param userId - 判定から除くユーザーのID（新しいユーザーの場合は `null`）
+ * @returns 使われている場合は `true`
+ */
+async function isCuIdUsed(tx: Transaction, cuId: string, userId: number | null): Promise<boolean> {
+  const others = await tx
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(and(eq(usersTable.cuId, cuId), userId === null ? undefined : ne(usersTable.id, userId)))
+    .limit(1);
+  return others.length > 0;
+}
+
+
+/**
+ * 会員をユーザーとして登録する。
+ *
+ * @param tx - トランザクション
+ * @param member - LDAP の会員
+ * @returns ユーザーID
+ */
+async function registerMember(tx: Transaction, member: LdapMember): Promise<number> {
+  const isDuplicated = member.cuId !== null && await isCuIdUsed(tx, member.cuId, null);
+  const [registered] = await tx
+    .insert(usersTable)
+    .values({
+      memberId: member.memberId,
+      cuId: isDuplicated ? null : member.cuId,
+      name: member.name ?? member.memberId,
+      email: member.email,
+      membershipStatus: member.membershipStatus,
+      syncedAt: new Date(),
+    })
+    // 同じ会員が同時にログインした場合は、先に登録されたユーザーを使う
+    .onConflictDoNothing({ target: usersTable.memberId })
+    .returning({ id: usersTable.id });
+  if (registered) {
+    if (isDuplicated) {
+      console.warn(`Registered user ${registered.id} without the CU_ID because another user has it.`);
+    }
+    return registered.id;
+  }
+  const [existing] = await tx
+    .select({ id: usersTable.id })
+    .from(usersTable)
+    .where(eq(usersTable.memberId, member.memberId));
+  return existing.id;
+}
+
+
+/**
  * LDAP の会員の情報を、対応するユーザーに保存する。
  *
  * ユーザーは会員IDで探す。会員とまだ対応付けていないユーザーは CU_ID で探し、見つかれば会員IDを保存して対応付ける。
- * ユーザーの追加は行わない。
  *
  * @param member - LDAP の会員
+ * @param options - `shouldRegister` が `true` の場合は、対応するユーザーがいない在籍中の会員をユーザーとして登録する
  * @returns ユーザーID。対応するユーザーがいない場合は `null`
  */
-export async function saveMember(member: LdapMember): Promise<number | null> {
+export async function saveMember(
+  member: LdapMember,
+  options: { shouldRegister?: boolean } = {},
+): Promise<number | null> {
   return await db.transaction(async (tx) => {
     const users = await tx
       .select({
@@ -81,20 +145,15 @@ export async function saveMember(member: LdapMember): Promise<number | null> {
       .for('update');
     const user = users.find(({ memberId }) => memberId === member.memberId) ?? users.at(0);
     if (!user) {
-      return null;
+      return options.shouldRegister && isCurrentMembershipStatus(member.membershipStatus)
+        ? await registerMember(tx, member)
+        : null;
     }
 
     let cuId = member.cuId ?? user.cuId;
-    if (cuId !== user.cuId) {
-      const [other] = await tx
-        .select({ id: usersTable.id })
-        .from(usersTable)
-        .where(and(eq(usersTable.cuId, cuId), ne(usersTable.id, user.id)))
-        .limit(1);
-      if (other) {
-        console.warn(`Kept the CU_ID of user ${user.id} because user ${other.id} has the new one.`);
-        cuId = user.cuId;
-      }
+    if (cuId !== null && cuId !== user.cuId && await isCuIdUsed(tx, cuId, user.id)) {
+      console.warn(`Kept the CU_ID of user ${user.id} because another user has the new one.`);
+      cuId = user.cuId;
     }
 
     const values = {
@@ -118,6 +177,7 @@ export async function saveMember(member: LdapMember): Promise<number | null> {
 /**
  * すべてのユーザーの会員の情報を、LDAP と同期する。
  *
+ * 管理画面を利用しない会員の情報を持たないよう、ユーザーの追加は行わない（ログインしたときにだけ追加する）。
  * LDAP からいなくなった会員は、投稿などを残すためユーザーを削除せず、在籍状況を `null` にする（管理画面を利用できなくなる）。
  *
  * @throws LDAP から会員を取得できない場合
@@ -135,6 +195,10 @@ async function syncMembers(): Promise<void> {
     .select({ id: usersTable.id, memberId: usersTable.memberId, cuId: usersTable.cuId })
     .from(usersTable);
   for (const { id, memberId, cuId } of users) {
+    if (memberId === null && cuId === null) {
+      // 会員を特定できる情報がない
+      continue;
+    }
     const candidates = memberId === null ? membersByCuId.get(cuId) ?? [] : [membersById.get(memberId) ?? null];
     if (candidates.length > 1) {
       console.warn(`User ${id} is not linked because multiple LDAP members have the same CU_ID.`);
