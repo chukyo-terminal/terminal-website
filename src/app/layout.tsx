@@ -1,7 +1,6 @@
-import { GoogleAnalytics } from '@next/third-parties/google';
-
 import '@/styles/globals.css';
 
+import Analytics from '@/components/elements/analytics';
 import { IBMPlexSansJP, NunitoSans } from '@/styles/font';
 
 import type React from 'react';
@@ -21,7 +20,7 @@ export default function RootLayout({ children }: RootLayoutProps): JSX.Element {
       <body className={`${NunitoSans.className} ${IBMPlexSansJP.className} relative min-h-screen`}>
         {children}
       </body>
-      {process.env.NODE_ENV === 'production' && <GoogleAnalytics gaId="G-3N7LJC8NB4" />}
+      {process.env.NODE_ENV === 'production' && <Analytics />}
     </html>
   );
 }

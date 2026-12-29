@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
 import {
-  ArrowLeft, Check, CircleAlert, CircleCheck, Copy, ExternalLink, ImageIcon, ImageUp, LoaderCircle, Search, SearchX,
-  Trash2, TriangleAlert, X,
+  ArrowLeft, CircleAlert, CircleCheck, ExternalLink, ImageIcon, ImageUp, LoaderCircle, Search, SearchX, Trash2,
+  TriangleAlert, X,
 } from 'lucide-react';
 import ReactModal from 'react-modal';
 
+import CopyButton from '@/components/elements/copy-button';
 import Modal from '@/components/elements/modal';
 import {
   IMAGE_ACCEPT, MAX_IMAGE_FILES_PER_UPLOAD, MAX_IMAGE_FILE_SIZE, formatFileSize, getImagePath, toImageMarkdown,
@@ -65,12 +66,6 @@ const CHECKERBOARD_STYLE: CSSProperties = {
 
 
 /**
- * コピーした結果を表示しておく時間（ms）。
- */
-const COPY_FEEDBACK_DURATION = 2000;
-
-
-/**
  * 一覧のサムネイルの表示幅（`next/image` の `sizes`）。
  */
 const THUMBNAIL_SIZES = '(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw';
@@ -122,62 +117,6 @@ const getImageUrl = (id: string): string => new URL(
   getImagePath(id),
   process.env.NEXT_PUBLIC_APP_URL ?? globalThis.location.origin,
 ).href;
-
-
-/**
- * テキストをクリップボードにコピーするボタン。コピーした結果を一定時間表示する。
- *
- * @param properties - プロパティ
- * @returns ボタン
- */
-function CopyButton({
-  text,
-  label,
-  isIconOnly = false,
-  className,
-}: {
-  /** コピーするテキスト */
-  text: string | (() => string);
-  label: string;
-  /** アイコンだけを表示するかどうか（ラベルはツールチップとスクリーンリーダー用に使う） */
-  isIconOnly?: boolean;
-  className: string;
-}): JSX.Element {
-  const [result, setResult] = useState<'copied' | 'failed' | null>(null);
-
-  useEffect(() => {
-    if (!result) {
-      return;
-    }
-    const timer = setTimeout(() => setResult(null), COPY_FEEDBACK_DURATION);
-    return () => clearTimeout(timer);
-  }, [result]);
-
-  const currentLabel = { copied: 'コピーしました', failed: 'コピーできませんでした', none: label }[result ?? 'none'];
-  const Icon = result === 'copied' ? Check : (result === 'failed' ? CircleAlert : Copy);
-  const iconColor = { copied: 'text-emerald-400', failed: 'text-red-400', none: '' }[result ?? 'none'];
-
-  return (
-    <button
-      type="button"
-      title={currentLabel}
-      aria-label={isIconOnly ? currentLabel : undefined}
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(typeof text === 'function' ? text() : text);
-          setResult('copied');
-        } catch (e) {
-          console.error('Failed to copy:', e);
-          setResult('failed');
-        }
-      }}
-      className={className}
-    >
-      <Icon className={`h-4 w-4 shrink-0 ${iconColor}`} aria-hidden />
-      {!isIconOnly && <span aria-live="polite">{currentLabel}</span>}
-    </button>
-  );
-}
 
 
 /**

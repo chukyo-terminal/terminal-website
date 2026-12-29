@@ -7,7 +7,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { EditorView } from '@codemirror/view';
 import {
   ArrowLeft, CalendarClock, CircleAlert, CircleCheck, ExternalLink, History, LoaderCircle, MessageSquare, Save, Send,
-  TriangleAlert, X,
+  Share2, TriangleAlert, X,
 } from 'lucide-react';
 import { z } from 'zod';
 
@@ -22,6 +22,7 @@ import ImagePickerDialog from './image-picker-dialog';
 import MarkdownEditor from './markdown-editor';
 import MarkdownPreview from './markdown-preview';
 import MarkdownToolbar from './markdown-toolbar';
+import ShareDialog from './share-dialog';
 import ShortcutHelpModal from './shortcut-help-modal';
 import TagInput from './tag-input';
 import { createUploadPlaceholder, insertImageLines, replaceUploadPlaceholder } from '../_lib/image-insertion';
@@ -40,6 +41,7 @@ import type { ViewMode } from './markdown-toolbar';
 import type { MarkdownCommand } from '../_lib/markdown-commands';
 import type { PostFormValues, PostStatus, PublishResult, SaveResult, TagOption } from '../_lib/post-form';
 import type { ManagedImage, UploadImageAction } from '@/utils/images';
+import type { ShareLink, ShareLinkDuration } from '@/utils/post-share';
 import type { PostVersion } from '@/utils/post-versions';
 import type { ActionResult } from '@/types';
 
@@ -280,6 +282,8 @@ type EditorProperties = {
   firstPublishedAt: Date | null;
   /** 公開予約の日時（予約していない場合や、公開済みの場合は `null`） */
   scheduledPublishAt: Date | null;
+  /** 未公開の内容に対して発行した、有効な共有リンク（発行していない場合は `null`） */
+  shareLink: ShareLink | null;
   /** 最後に保存された日時 */
   lastSavedAt: Date;
   /** 既存のタグ（タグの入力候補） */
@@ -294,6 +298,10 @@ type EditorProperties = {
   onSchedule: (scheduledAt: string) => Promise<ActionResult<Date>>;
   /** 公開予約を取り消す */
   onCancelSchedule: () => Promise<ActionResult>;
+  /** 未公開の内容の共有リンクを、指定した有効期間（日数）で発行する */
+  onCreateShareLink: (days: ShareLinkDuration) => Promise<ActionResult<ShareLink>>;
+  /** 共有リンクを無効にする */
+  onRevokeShareLink: () => Promise<ActionResult>;
   /** 編集履歴（すべての版）を読み込む */
   onLoadHistory: () => Promise<ActionResult<PostVersion[]>>;
   /** 版の非公開設定を変更し、変更後のすべての版を返す */
@@ -320,6 +328,7 @@ export default function Editor({
   expectedYear,
   firstPublishedAt,
   scheduledPublishAt,
+  shareLink,
   lastSavedAt,
   availableTags,
   commentCount,
@@ -328,6 +337,8 @@ export default function Editor({
   onPublish,
   onSchedule,
   onCancelSchedule,
+  onCreateShareLink,
+  onRevokeShareLink,
   onLoadHistory,
   onSetVersionPrivate,
   onUploadImage,
@@ -347,7 +358,9 @@ export default function Editor({
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [isScrollSyncEnabled, setIsScrollSyncEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [openedModal, setOpenedModal] = useState<'publish' | 'schedule' | 'help' | 'history' | 'image' | null>(null);
+  const [openedModal, setOpenedModal] = useState<
+    'publish' | 'schedule' | 'share' | 'help' | 'history' | 'image' | null
+  >(null);
   const [scheduleInput, setScheduleInput] = useState('');
   const [scheduleMinInput, setScheduleMinInput] = useState('');
   const [shouldShare, setShouldShare] = useState(false);
@@ -834,6 +847,25 @@ export default function Editor({
           </span>
         )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto">
+          {status !== 'published' && (
+            <button
+              type="button"
+              onClick={() => setOpenedModal('share')}
+              disabled={savedValues.isPrivate}
+              title={savedValues.isPrivate ? '非公開に設定した記事は共有できません' : undefined}
+              className={
+                'inline-flex items-center gap-1.5 rounded border border-gray-600 px-2.5 py-1 text-sm text-gray-300 '
+                + 'enabled:hover:border-gray-500 enabled:hover:bg-gray-800 enabled:hover:text-white '
+                + 'disabled:cursor-not-allowed disabled:opacity-50'
+              }
+            >
+              <Share2 className="h-4 w-4" aria-hidden />
+              限定共有
+              {shareLink && !savedValues.isPrivate && (
+                <span className="rounded-full bg-emerald-500/20 px-1.5 text-xs text-emerald-300">共有中</span>
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setOpenedModal('history')}
@@ -1295,6 +1327,17 @@ export default function Editor({
             setOpenedModal(null);
             uploadImages(files);
           }}
+          onRequestClose={() => setOpenedModal(null)}
+        />
+      )}
+
+      {openedModal === 'share' && (
+        <ShareDialog
+          initialLink={shareLink}
+          hasUnsavedChanges={isDirty}
+          onCreate={onCreateShareLink}
+          onRevoke={onRevokeShareLink}
+          onChange={() => router.refresh()}
           onRequestClose={() => setOpenedModal(null)}
         />
       )}
