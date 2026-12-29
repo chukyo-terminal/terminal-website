@@ -25,6 +25,12 @@ coverage
 .env*
 !.env.example
 
+# Secrets
+.secrets
+
+# Dev Container
+.devcontainer
+
 # Editor and OS files
 .DS_Store
 .vscode

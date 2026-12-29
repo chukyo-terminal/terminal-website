@@ -17,6 +17,10 @@ services:
     networks:
       - frontend
       - backend
+    # 用意の方法は docs/cut-auth.md を参照
+    secrets:
+      - http_keytab
+      - ldap_ca
 
   # 一時的なデータ (お問い合わせフォームの入力用 URL など) を保存する Valkey。
   # アプリからは valkey://valkey:6379 で接続する (.env の VALKEY_URL)。外部には公開しない
@@ -35,6 +39,14 @@ services:
       start_period: 10s
     networks:
       - backend
+
+secrets:
+  # HTTP/<サイトのホスト名> の鍵 (.env の KRB5_KTNAME)。コンテナのユーザー (UID 65532) が読めるようにする
+  http_keytab:
+    file: .secrets/http.keytab
+  # cut-auth の LDAP の証明書を検証する認証局の証明書 (.env の LDAP_CA_FILE)
+  ldap_ca:
+    file: .secrets/ldap-ca.crt
 
 volumes:
   valkey-data:
