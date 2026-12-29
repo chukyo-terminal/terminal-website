@@ -9,10 +9,7 @@
 3. LDAP の `krbPrincipalName` で会員を探し、会員の情報を `users` テーブルに保存する。初めてログインした在籍中の会員は、ここで登録する。
 4. 管理画面を利用できるユーザーなら、セッション (4 時間) を開始して、開こうとしたページに戻す。
 
-利用できるのは、次の両方を満たす会員だけ。判定は `src/lib/account.ts` の `findAccount` で行い、ページの表示と操作のたびに確かめる。
-
-- 在籍状況が `active`・`inactive`・`restricted`
-- 上級管理者の画面で一般管理者として登録されていて、ログインを拒否されていない
+利用できるのは、在籍状況が `active`・`inactive`・`restricted` の会員だけ。判定は `src/lib/account.ts` の `findAccount` で行い、ページの表示と操作のたびに確かめる。
 
 ログアウトしても、チケットが残っている間は、管理画面を開き直すと再びログインする。
 
@@ -49,7 +46,7 @@
 
 ## 会員の情報の同期
 
-`users` の会員 ID (`member_id`)・CU_ID・氏名・メールアドレス・在籍状況は LDAP の写しで、ログイン時と `LDAP_SYNC_INTERVAL` 秒ごと (既定 300) に上書きする。管理画面で氏名やメールアドレスを変えても、次の同期で LDAP の値に戻る。
+`users` の会員 ID (`member_id`)・CU_ID・氏名・メールアドレス・在籍状況は LDAP の写しで、ログイン時と `LDAP_SYNC_INTERVAL` 秒ごと (既定 300) に上書きする。`display_name` (公開ページに表示する名前) だけは LDAP になく、変更する画面もない。変えるときは DB を直接更新する。
 
 - ほかのテーブルは、これまでどおり `users.id` を参照する。
 - 会員 ID のないユーザー (移行前のユーザー) は、CU_ID で会員を探して対応付ける。対応付けた後は会員 ID だけで照合する。
@@ -75,6 +72,8 @@
    ```
 
 3. `.env` に `KRB5_KTNAME` と `LDAP_*` を設定する (`.env.sample` を参照)。`LDAP_PASSWORD` は cut-auth の `.env` の `LDAP_WEBSITE_PASSWORD`。`GOOGLE_CLIENT_ID` と `GOOGLE_CLIENT_SECRET` は使わない。
+
+権限の判定とレビューのために、`LDAP_USERNAME` のアカウントには `ou=organization` 以下 (部署・役職・グループ) を読み取る権限が必要になる (cut-auth の `uid=website` にはある)。読み取れないと、誰も管理者として扱われず、レビューも依頼・承認できない。
 
 principal は `NEXTAUTH_URL` のホスト名から決まる。`ktadd` を実行するたびに鍵が変わり、前の keytab は使えなくなる。
 
@@ -103,7 +102,7 @@ cut-auth を親ディレクトリに置き、Dev Container を起動した状態
 .devcontainer/cut-auth.sh down   # データごと削除する
 ```
 
-表示された `LDAP_PASSWORD` を `.env` に書く。最初の管理者は DB に直接追加する (`cu_id` を `T999901` にすると、会員 ID 1 でログインできる)。
+表示された `LDAP_PASSWORD` を `.env` に書く。どの会員も、最初のログインで `users` に登録される。会員ごとの役職と所属は、スクリプトの出力に表示される。
 
 ホストのブラウザからログインするには、開発用の KDC のチケットを使う。Chrome の例:
 
@@ -121,5 +120,5 @@ google-chrome --user-data-dir="$(mktemp -d)" --auth-server-allowlist=localhost h
 | --- | --- |
 | ログインには Kerberos のチケットが必要です。 | チケットがないか期限が切れている (`klist`)、またはブラウザの設定がない |
 | Kerberos のチケットを確認できませんでした。 | keytab が古い、ホスト名が違う、時刻が 5 分以上ずれているなど。理由はサーバーのログに出る |
-| このアカウントでは管理画面を利用できません。 | 一般管理者として登録されていない、ログインを拒否されている、または在籍していない |
+| このアカウントでは管理画面を利用できません。 | 在籍していない |
 | ログインできませんでした。時間をおいて再度お試しください。 | LDAP や DB に接続できない、または設定の誤り。理由はサーバーのログに出る |

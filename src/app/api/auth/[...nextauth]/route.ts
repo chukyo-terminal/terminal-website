@@ -1,13 +1,12 @@
 import NextAuth, { NextAuthOptions } from 'next-auth';
 
-import { findAccount } from '@/lib/account';
 import { SESSION_MAX_AGE } from '@/lib/session';
 
 
 /**
  * NextAuthのオプション。
  *
- * ログインは `/admin/login` で行うため、プロバイダーは使用しない。NextAuth は、セッションの取得・更新とログアウトにのみ使用する。
+ * ログインは `/admin/login` で行うため、プロバイダーは使用しない。NextAuth は、セッションの有効期限の延長とログアウトにのみ使用する。
  */
 const authOptions: NextAuthOptions = {
   providers: [],
@@ -18,26 +17,6 @@ const authOptions: NextAuthOptions = {
   },
   pages: {
     signIn: '/admin/login',
-  },
-  callbacks: {
-    async jwt({ token, trigger, session }) {
-      const account = token.userId ? await findAccount(token.userId) : null;
-      token.isSudoer = account?.isSudoer ?? false;
-      if (trigger === 'update') {
-        token.mode = session?.user?.mode === 'root' ? 'root' : 'user';
-      }
-      if (!token.isSudoer) {
-        token.mode = 'user';
-      }
-      return token;
-    },
-    async session({ session, token }) {
-      if (session?.user) {
-        session.user.mode = token.mode;
-        session.user.isSudoer = token.isSudoer;
-      }
-      return session;
-    },
   },
 };
 

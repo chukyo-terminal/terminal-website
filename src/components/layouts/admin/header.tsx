@@ -1,13 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 
 
 import { motion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
-import { signOut, useSession } from 'next-auth/react';
+import { signOut } from 'next-auth/react';
 
 import Logo from '@/components/elements/logo';
 
@@ -16,19 +15,18 @@ type NavItem = {
   name: string;
   href: string;
   onClick?: () => void;
-  mode: 'user' | 'root' | 'all';
   /** 管理者にだけ表示するかどうか */
   isAdminOnly?: boolean;
 };
 
 
-const baseNavItems: NavItem[] = [
-  { name: '活動実績管理', href: '/admin/control/achievements', onClick: undefined, mode: 'user', isAdminOnly: true },
-  { name: '投稿管理', href: '/admin/control/posts', onClick: undefined, mode: 'user' },
-  { name: 'レビュー', href: '/admin/control/reviews', onClick: undefined, mode: 'user' },
-  { name: 'Q&A管理', href: '/admin/control/faq', onClick: undefined, mode: 'user', isAdminOnly: true },
-  { name: 'お問い合わせ管理', href: '/admin/control/contact', onClick: undefined, mode: 'user', isAdminOnly: true },
-  { name: 'ログアウト', href: '#', onClick: () => signOut({ callbackUrl: '/' }), mode: 'all' },
+const NAV_ITEMS: NavItem[] = [
+  { name: '活動実績管理', href: '/admin/control/achievements', isAdminOnly: true },
+  { name: '投稿管理', href: '/admin/control/posts' },
+  { name: 'レビュー', href: '/admin/control/reviews' },
+  { name: 'Q&A管理', href: '/admin/control/faq', isAdminOnly: true },
+  { name: 'お問い合わせ管理', href: '/admin/control/contact', isAdminOnly: true },
+  { name: 'ログアウト', href: '#', onClick: () => signOut({ callbackUrl: '/' }) },
 ];
 
 
@@ -41,44 +39,7 @@ const baseNavItems: NavItem[] = [
 export default function Header({ isAdmin }: { isAdmin: boolean }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { data: session, update } = useSession();
-  const router = useRouter();
-
-  const privilegeEscalation = async (redirect?: string) => {
-    await update({ user: { mode: 'root' } });
-    router.push(redirect || '/admin/control/root');
-  };
-
-  const privilegeDemotion = async (redirect?: string) => {
-    await update({ user: { mode: 'user' } });
-    router.push(redirect || '/admin/control');
-  };
-
-  const visibleNavItems = baseNavItems.filter((item) => isAdmin || !item.isAdminOnly);
-  const navItems: NavItem[] = (() => {
-    if (session?.user) { // ログイン必須なので、session.userは必ず存在する
-      if (session.user.isSudoer) {
-        if (session.user.mode === 'root') {
-          return [
-            { name: '権限降格', href: '#', onClick: () => privilegeDemotion(), mode: 'root' },
-            ...visibleNavItems.map(item =>
-              item.mode === 'user'
-                ? { ...item, onClick: () => privilegeDemotion(item.href) }
-                : { ...item },
-            ),
-          ];
-        } else if (session.user.mode === 'user') {
-          return [
-            { name: '権限昇格', href: '#', onClick: () => privilegeEscalation(), mode: 'user' },
-            ...visibleNavItems.map(item => ({ ...item })),
-          ];
-        }
-      } else {
-        return visibleNavItems.map(item => ({ ...item }));
-      }
-    }
-    return [];
-  })();
+  const navItems = NAV_ITEMS.filter((item) => isAdmin || !item.isAdminOnly);
 
   useEffect(() => {
     const handleScroll = () => {

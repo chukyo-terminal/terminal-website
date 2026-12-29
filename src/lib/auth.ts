@@ -17,9 +17,8 @@ import type { Account } from '@/lib/account';
  *
  * - `member`: 在籍中の会員。記事を執筆できる
  * - `admin`: 管理者（LDAP の役員と、サイト運用部署の会員）。すべての管理機能を利用できる
- * - `root`: 上級管理者モードでログインしている上級管理者
  */
-export type Permission = 'member' | 'admin' | 'root';
+export type Permission = 'member' | 'admin';
 
 
 /**
@@ -49,29 +48,17 @@ async function getRequestToken(): Promise<JWT | null> {
 
 
 /**
- * 現在のリクエストでログインしているユーザーと、そのモードを取得する。
- *
- * トークンの内容は発行した時点のものなので、管理画面を利用できるかどうかと上級管理者であるかどうかは、毎回データベースで確認する
- * （ページの表示中は、同じリクエストの中で結果を使い回す）。
- *
- * @returns ログインしているユーザーとモード。ログインしていない場合や、管理画面を利用できない場合は `null`
- */
-const getLogin = cache(async (): Promise<{ account: Account; mode: 'user' | 'root' } | null> => {
-  const token = await getRequestToken();
-  const account = token?.userId ? await findAccount(token.userId) : null;
-  return account && { account, mode: token?.mode ?? 'user' };
-});
-
-
-/**
  * 現在ログインしているユーザーを取得する。
+ *
+ * トークンの内容は発行した時点のものなので、管理画面を利用できるかどうかは、毎回データベースで確認する
+ * （ページの表示中は、同じリクエストの中で結果を使い回す）。
  *
  * @returns ユーザー。ログインしていない場合や、管理画面を利用できない場合は `null`
  */
-export async function getCurrentAccount(): Promise<Account | null> {
-  const login = await getLogin();
-  return login?.account ?? null;
-}
+export const getCurrentAccount = cache(async (): Promise<Account | null> => {
+  const token = await getRequestToken();
+  return token?.userId ? await findAccount(token.userId) : null;
+});
 
 
 /**
@@ -120,25 +107,18 @@ export async function shouldShowAdminFeatures(): Promise<boolean> {
  * @returns 権限がない場合は利用者に表示するメッセージ、権限がある場合は `null`
  */
 export async function checkPermission(permission: Permission): Promise<string | null> {
-  const login = await getLogin();
-  if (!login) {
+  const account = await getCurrentAccount();
+  if (!account) {
     return 'ログインしてください。';
   }
-  switch (permission) {
-    case 'member': {
-      return null;
-    }
-    case 'admin': {
-      try {
-        return await isAdministrator(login.account, { isFresh: true }) ? null : ADMIN_REQUIRED_ERROR;
-      } catch (e) {
-        console.error('Failed to load organization from LDAP:', e);
-        return ORGANIZATION_ERROR;
-      }
-    }
-    case 'root': {
-      return login.mode === 'root' && login.account.isSudoer ? null : ADMIN_REQUIRED_ERROR;
-    }
+  if (permission === 'member') {
+    return null;
+  }
+  try {
+    return await isAdministrator(account, { isFresh: true }) ? null : ADMIN_REQUIRED_ERROR;
+  } catch (e) {
+    console.error('Failed to load organization from LDAP:', e);
+    return ORGANIZATION_ERROR;
   }
 }
 
@@ -152,18 +132,14 @@ export async function checkPermission(permission: Permission): Promise<string | 
  * @returns ログインしているユーザー
  */
 export async function requirePermission(permission: Permission): Promise<Account> {
-  const login = await getLogin();
-  // 上級管理者でなくなった場合は、一般管理者のモードでログインし直させる
-  if (!login || (login.mode === 'root' && !login.account.isSudoer)) {
+  const account = await getCurrentAccount();
+  if (!account) {
     redirect('/admin/login');
   }
-  if (
-    (permission === 'root' && login.mode !== 'root')
-    || (permission === 'admin' && !(await shouldShowAdminFeatures()))
-  ) {
+  if (permission === 'admin' && !(await shouldShowAdminFeatures())) {
     redirect('/admin/control');
   }
-  return login.account;
+  return account;
 }
 
 

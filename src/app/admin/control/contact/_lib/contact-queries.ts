@@ -38,7 +38,6 @@ export async function selectStaffUsers(executor: Executor = db): Promise<StaffUs
     .from(usersTable)
     .where(and(
       inArray(usersTable.memberId, [...administratorIds]),
-      eq(usersTable.isActive, true),
       inArray(usersTable.membershipStatus, CURRENT_MEMBERSHIP_STATUSES),
     ))
     .orderBy(asc(usersTable.id));

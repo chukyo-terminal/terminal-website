@@ -1,6 +1,6 @@
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
-import { sudoersTable, usersTable } from '@/db/schema';
+import { usersTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
 import { findMemberByPrincipal } from '@/lib/ldap';
 import { saveMember } from '@/utils/member-sync';
@@ -15,34 +15,22 @@ export type Account = {
   /** LDAP の会員ID */
   memberId: string | null;
   name: string;
-  /** 上級管理者であるかどうか */
-  isSudoer: boolean;
 };
 
 
 /**
  * 管理画面を利用できるユーザーを取得する。
  *
- * 管理画面を利用できるかどうかは、必ずこの関数で判定する。利用できるのは、在籍中で、このサイトで無効にされていないユーザーのみ。
+ * 管理画面を利用できるかどうかは、必ずこの関数で判定する。利用できるのは、在籍中の会員のみ。
  *
  * @param userId - ユーザーID
  * @returns ユーザー。存在しない場合や、管理画面を利用できない場合は `null`
  */
 export async function findAccount(userId: number): Promise<Account | null> {
   const [account] = await db
-    .select({
-      id: usersTable.id,
-      memberId: usersTable.memberId,
-      name: usersTable.name,
-      isSudoer: isNotNull(sudoersTable.id).mapWith(Boolean),
-    })
+    .select({ id: usersTable.id, memberId: usersTable.memberId, name: usersTable.name })
     .from(usersTable)
-    .leftJoin(sudoersTable, eq(sudoersTable.id, usersTable.id))
-    .where(and(
-      eq(usersTable.id, userId),
-      eq(usersTable.isActive, true),
-      inArray(usersTable.membershipStatus, CURRENT_MEMBERSHIP_STATUSES),
-    ))
+    .where(and(eq(usersTable.id, userId), inArray(usersTable.membershipStatus, CURRENT_MEMBERSHIP_STATUSES)))
     .limit(1);
   return account ?? null;
 }

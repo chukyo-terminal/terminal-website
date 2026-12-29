@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNull, isNotNull, sql, ne } from 'drizzle-orm';
 import {
   bigint, boolean, char, check, customType, date, foreignKey, index, integer,
-  pgEnum, pgTable, pgView, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar,
+  pgTable, pgView, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar,
 } from 'drizzle-orm/pg-core';
 
 import { as } from '@/lib/drizzle';
@@ -19,23 +19,13 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
 
 
 /**
- * ロールを定義する列挙型
- */
-export const roleEnum = pgEnum('ROLE', [
-  'ADMIN',
-  'REVIEWER',
-  'CONTRIBUTOR',
-]);
-
-
-/**
  * ユーザー情報テーブル
  *
  * LDAP（cut-auth）の会員のうち、管理画面を利用するユーザーを保存する（初めてログインしたときに追加する）。会員の情報（会員ID・CU_ID・氏名・メールアドレス・在籍状況）は
- * LDAP の写しで、ログイン時と定期的な同期で上書きする。表示名・ロール・有効性フラグは、このサイトで管理する。
+ * LDAP の写しで、ログイン時と定期的な同期で上書きする。表示名だけは、このサイトで管理する。
  * 他のテーブルからは、LDAP の会員IDではなく `id` で参照する（LDAP から会員がいなくなっても、投稿などを残すため）。
  *
- * 通常削除は行わず、`isActive` フラグを切り替えることでユーザーの有効/無効を管理する。
+ * 管理画面を利用できるかどうかは在籍状況で、権限は LDAP の役職と所属で決まるため、このテーブルには保存しない。
  * もしユーザーを物理削除すると、関連する投稿などが全て失われる。
  */
 export const usersTable = pgTable(
@@ -57,10 +47,6 @@ export const usersTable = pgTable(
     membershipStatus: text('membership_status'),
     /** 最後に LDAP と同期した日時 */
     syncedAt: timestamp('synced_at', { mode: 'date', precision: 3, withTimezone: true }),
-    /** ロール */
-    roles: roleEnum('roles').array().notNull().default([]),
-    /** 有効性フラグ */
-    isActive: boolean('is_active').notNull().default(true),
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
@@ -70,22 +56,6 @@ export const usersTable = pgTable(
     check('valid_cu_id', sql`${table.cuId} ~ '^[A-Z]\\d{5}[md\\d]$'`),
     check('valid_email', sql`${table.email} IS NULL OR ${table.email} ~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$'`),
   ],
-);
-
-
-/**
- * 上級管理者テーブル
- */
-export const sudoersTable = pgTable(
-  'sudoers',
-  {
-    /** ユーザーID */
-    id: integer().primaryKey().references(() => usersTable.id, { onDelete: 'cascade' }),
-    /** 作成日時 */
-    createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
-    /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
-  },
 );
 
 
