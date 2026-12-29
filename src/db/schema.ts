@@ -30,6 +30,10 @@ export const roleEnum = pgEnum('ROLE', [
 /**
  * ユーザー情報テーブル
  *
+ * LDAP（cut-auth）の会員のうち、管理画面を利用するユーザーを保存する。会員の情報（会員ID・CU_ID・氏名・メールアドレス・在籍状況）は
+ * LDAP の写しで、ログイン時と定期的な同期で上書きする。表示名・ロール・有効性フラグは、このサイトで管理する。
+ * 他のテーブルからは、LDAP の会員IDではなく `id` で参照する（LDAP から会員がいなくなっても、投稿などを残すため）。
+ *
  * 通常削除は行わず、`isActive` フラグを切り替えることでユーザーの有効/無効を管理する。
  * もしユーザーを物理削除すると、関連する投稿などが全て失われたり、そのユーザーのみがレビューを行なった投稿が非公開になったりする可能性がある。
  */
@@ -38,14 +42,20 @@ export const usersTable = pgTable(
   {
     /** ユーザーID（自動生成連番） */
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    /** LDAP の会員ID（`uid`。会員と対応付ける前は `null`） */
+    memberId: varchar('member_id', { length: 64 }).unique(),
     /** CU_ID */
     cuId: char('cu_id', { length: 7 }).notNull().unique(),
     /** 氏名 */
     name: text().notNull(),
     /** 表示名 */
     displayName: text('display_name'),
-    /** メールアドレス (非m.mail) */
-    email: varchar({ length: 254 }).unique(),
+    /** メールアドレス */
+    email: varchar({ length: 254 }),
+    /** 在籍状況（LDAP の `cutMembershipStatus`。同期する前や、LDAP に会員がいない場合は `null`） */
+    membershipStatus: text('membership_status'),
+    /** 最後に LDAP と同期した日時 */
+    syncedAt: timestamp('synced_at', { mode: 'date', precision: 3, withTimezone: true }),
     /** ロール */
     roles: roleEnum('roles').array().notNull().default([]),
     /** 有効性フラグ */
@@ -57,7 +67,7 @@ export const usersTable = pgTable(
   },
   (table) => [
     check('valid_cu_id', sql`${table.cuId} ~ '^[A-Z]\\d{5}[md\\d]$'`),
-    check('valid_email', sql`${table.email} IS NULL OR (${table.email} ~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$' AND ${table.email} NOT LIKE '%@m.chukyo-u.ac.jp')`),
+    check('valid_email', sql`${table.email} IS NULL OR ${table.email} ~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$'`),
   ],
 );
 

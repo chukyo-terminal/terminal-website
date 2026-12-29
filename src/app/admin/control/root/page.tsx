@@ -180,11 +180,8 @@ export default async function RootControlPage(): Promise<JSX.Element> {
       return { ok: true, data: user };
     } catch (e) {
       const error = getDatabaseError(e);
-      if (error?.code === PostgresError.UNIQUE_VIOLATION && error.constraint === 'users_email_unique') {
-        return { ok: false, error: 'このメールアドレスは別のユーザーが使用しています。' };
-      }
       if (error?.code === PostgresError.CHECK_VIOLATION && error.constraint === 'valid_email') {
-        return { ok: false, error: 'メールアドレスが正しくありません（m.chukyo-u.ac.jp のアドレスは登録できません）。' };
+        return { ok: false, error: 'メールアドレスが正しくありません。' };
       }
       console.error('Failed to update user:', e);
       return { ok: false, error: '一般管理者の編集に失敗しました。' };
