@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { ArrowRight, Mail } from 'lucide-react';
 
 import Christmas from '@/components/elements/christmas';
-import { BOOT_COMPLETE_EVENT } from '@/components/elements/loadingScreen';
+import { BOOT_COMPLETE_EVENT, isBooting } from '@/components/elements/loadingScreen';
 import { FiraCode } from '@/styles/font';
 import { isChristmas } from '@/utils/date';
 
@@ -26,9 +26,27 @@ const CHRISTMAS_COMMAND = './xmas.sh';
 
 
 /**
- * 隠しコマンドを実行するキー入力。
+ * クリスマス限定の隠しコマンドを実行するキー入力。
  */
 const CHRISTMAS_KEYS = 'xmas';
+
+
+/**
+ * 管理画面を開く隠しコマンド。キー入力も同じ文字列とする。
+ */
+const LOGIN_COMMAND = 'login';
+
+
+/**
+ * 管理画面のパス。ログインしていない場合は、Proxy がログインに転送する。
+ */
+const ADMIN_PATH = '/admin/control';
+
+
+/**
+ * 隠しコマンドの判定のために保持するキー入力の文字数。
+ */
+const KEY_BUFFER_LENGTH = Math.max(CHRISTMAS_KEYS.length, LOGIN_COMMAND.length);
 
 
 const unsubscribe = (): void => {};
@@ -57,6 +75,7 @@ const SUMMARY_ITEMS = [
  * ブート画面が閉じるとコマンドの入力を演出し、入力が終わると見出しを表示する。
  * JavaScript が無効な環境や、視差効果を減らす設定の環境では、最初からすべて表示する。
  *
+ * `login` と入力すると、管理画面に移動する。
  * クリスマスの期間中は、プロンプトを押すか `xmas` と入力すると、隠しコマンドを実行する（もう一度行うと元に戻す）。
  *
  * @returns ファーストビューの要素
@@ -71,11 +90,12 @@ export default function Hero(): JSX.Element {
   const isTyping = typedLength < command.length;
   const isChristmasCommand = command === CHRISTMAS_COMMAND;
 
-  const typeCommand = useCallback((nextCommand: string): void => {
+  const typeCommand = useCallback((nextCommand: string, onTyped?: () => void): void => {
     clearInterval(intervalReference.current);
     setCommand(nextCommand);
     if (globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setTypedLength(nextCommand.length);
+      onTyped?.();
       return;
     }
 
@@ -86,19 +106,30 @@ export default function Hero(): JSX.Element {
       setTypedLength(length);
       if (length >= nextCommand.length) {
         clearInterval(intervalReference.current);
+        onTyped?.();
       }
     }, TYPING_INTERVAL);
   }, []);
 
+  const resetCommand = useCallback((): void => {
+    clearInterval(intervalReference.current);
+    setCommand(COMMAND);
+    setTypedLength(COMMAND.length);
+  }, []);
+
   const toggleChristmas = useCallback((): void => {
     if (isChristmasCommand) {
-      clearInterval(intervalReference.current);
-      setCommand(COMMAND);
-      setTypedLength(COMMAND.length);
+      resetCommand();
       return;
     }
     typeCommand(CHRISTMAS_COMMAND);
-  }, [isChristmasCommand, typeCommand]);
+  }, [isChristmasCommand, resetCommand, typeCommand]);
+
+  const login = useCallback((): void => {
+    // ログインは Kerberos の認証を伴う Route Handler のため、画面遷移ではなくページごと読み込む
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    typeCommand(LOGIN_COMMAND, () => globalThis.location.assign(ADMIN_PATH));
+  }, [typeCommand]);
 
   useEffect(() => {
     const handleBootComplete = (): void => typeCommand(COMMAND);
@@ -111,17 +142,29 @@ export default function Hero(): JSX.Element {
   }, [typeCommand]);
 
   useEffect(() => {
-    if (!christmas) {
-      return;
-    }
+    // 管理画面から「戻る」で復元されたときに、入力した `login` が残らないようにする
+    const handlePageShow = (event: PageTransitionEvent): void => {
+      if (event.persisted) {
+        resetCommand();
+      }
+    };
 
+    globalThis.addEventListener('pageshow', handlePageShow);
+    return () => globalThis.removeEventListener('pageshow', handlePageShow);
+  }, [resetCommand]);
+
+  useEffect(() => {
     let keys = '';
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) {
+      // ブート画面の表示中は、プロンプトが見えないため受け付けない
+      if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1 || isBooting()) {
         return;
       }
-      keys = (keys + event.key.toLowerCase()).slice(-CHRISTMAS_KEYS.length);
-      if (keys === CHRISTMAS_KEYS) {
+      keys = (keys + event.key.toLowerCase()).slice(-KEY_BUFFER_LENGTH);
+      if (keys.endsWith(LOGIN_COMMAND)) {
+        keys = '';
+        login();
+      } else if (christmas && keys.endsWith(CHRISTMAS_KEYS)) {
         keys = '';
         toggleChristmas();
       }
@@ -129,7 +172,7 @@ export default function Hero(): JSX.Element {
 
     globalThis.addEventListener('keydown', handleKeyDown);
     return () => globalThis.removeEventListener('keydown', handleKeyDown);
-  }, [christmas, toggleChristmas]);
+  }, [christmas, login, toggleChristmas]);
 
   const prompt = (
     <>
@@ -166,7 +209,7 @@ export default function Hero(): JSX.Element {
 
         {isChristmasCommand && !isTyping && <Christmas />}
 
-        <div className={`space-y-4 ${isTyping && !isChristmasCommand ? 'opacity-0' : 'opacity-100 transition-opacity duration-300'}`}>
+        <div className={`space-y-4 ${isTyping && command === COMMAND ? 'opacity-0' : 'opacity-100 transition-opacity duration-300'}`}>
           <h1>
             <span className="block text-sm text-gray-300 md:text-lg">中京大学プログラミングサークル</span>
             <span className={`${FiraCode.className} block text-5xl font-bold text-emerald-400 md:text-8xl`}>

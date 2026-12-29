@@ -131,6 +131,16 @@ function shouldSkipBoot(): boolean {
 
 
 /**
+ * ブート画面を表示しているかどうかを判定する。
+ *
+ * @returns 表示している場合は `true`
+ */
+export function isBooting(): boolean {
+  return document.getElementById(BOOT_SCREEN_ID) !== null; // eslint-disable-line unicorn/prefer-query-selector
+}
+
+
+/**
  * ブート画面を表示済みとして記録する。
  */
 function markBootAsSeen(): void {
