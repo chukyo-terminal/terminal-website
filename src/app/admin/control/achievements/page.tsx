@@ -4,7 +4,7 @@ import AchievementManager from './_components/achievement-manager';
 import { AchievementFormSchema } from './_lib/achievement';
 import { getPostStatus } from '../posts/_lib/post-status';
 import { achievementsTable, postContentsTable, postsTable, publishedPostsView } from '@/db/schema';
-import { checkPermission } from '@/lib/auth';
+import { checkPermission, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 import { getFiscalYear } from '@/utils/date';
 
@@ -136,6 +136,7 @@ async function parseAchievementForm(
 
 
 export default async function AchievementsControlPage(): Promise<JSX.Element> {
+  await requirePermission('user');
   const [achievements, posts] = await Promise.all([selectAchievements(), selectRelatedPostOptions()]);
 
   async function createAchievement(values: AchievementFormValues): Promise<ActionResult<Achievement>> {

@@ -1,0 +1,189 @@
+import { and, eq, isNotNull, isNull, ne, or } from 'drizzle-orm';
+
+import { usersTable } from '@/db/schema';
+import { db } from '@/lib/drizzle';
+import { fetchMembers, isLdapConfigured } from '@/lib/ldap';
+
+import type { LdapMember } from '@/lib/ldap';
+
+
+/**
+ * 会員の情報を同期する既定の間隔（秒）。
+ */
+const DEFAULT_SYNC_INTERVAL = 300;
+
+
+/**
+ * 同期処理の状態（同時に複数の同期を行わないために使用する）。
+ */
+type SyncRuntime = {
+  isRunning: boolean;
+  timer: ReturnType<typeof setInterval> | null;
+};
+
+
+/**
+ * `globalThis` に同期処理の状態を保存するキー。
+ */
+const RUNTIME_KEY = Symbol.for('terminal-website.member-sync');
+
+
+/**
+ * 同期処理の状態を返す。
+ *
+ * @returns 同期処理の状態
+ */
+function getRuntime(): SyncRuntime {
+  const store = globalThis as unknown as Record<symbol, SyncRuntime | undefined>;
+  store[RUNTIME_KEY] ??= { isRunning: false, timer: null };
+  return store[RUNTIME_KEY];
+}
+
+
+/**
+ * 会員の情報を同期する間隔（ms）を環境変数から読み取る。
+ *
+ * - `LDAP_SYNC_INTERVAL`: 同期する間隔（秒。省略した場合は 300、`0` の場合は定期的に同期しない）
+ *
+ * @returns 間隔（ms）。`0` の場合は定期的に同期しない
+ */
+function getMemberSyncInterval(): number {
+  const seconds = Number.parseInt(process.env.LDAP_SYNC_INTERVAL ?? '', 10);
+  return 1000 * (Number.isSafeInteger(seconds) && seconds >= 0 ? seconds : DEFAULT_SYNC_INTERVAL);
+}
+
+
+/**
+ * LDAP の会員の情報を、対応するユーザーに保存する。
+ *
+ * ユーザーは会員IDで探す。会員とまだ対応付けていないユーザーは CU_ID で探し、見つかれば会員IDを保存して対応付ける。
+ * ユーザーの追加は行わない。
+ *
+ * @param member - LDAP の会員
+ * @returns ユーザーID。対応するユーザーがいない場合は `null`
+ */
+export async function saveMember(member: LdapMember): Promise<number | null> {
+  return await db.transaction(async (tx) => {
+    const users = await tx
+      .select({
+        id: usersTable.id,
+        memberId: usersTable.memberId,
+        cuId: usersTable.cuId,
+        name: usersTable.name,
+        email: usersTable.email,
+        membershipStatus: usersTable.membershipStatus,
+      })
+      .from(usersTable)
+      .where(or(
+        eq(usersTable.memberId, member.memberId),
+        member.cuId ? and(isNull(usersTable.memberId), eq(usersTable.cuId, member.cuId)) : undefined,
+      ))
+      .for('update');
+    const user = users.find(({ memberId }) => memberId === member.memberId) ?? users.at(0);
+    if (!user) {
+      return null;
+    }
+
+    let cuId = member.cuId ?? user.cuId;
+    if (cuId !== user.cuId) {
+      const [other] = await tx
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(and(eq(usersTable.cuId, cuId), ne(usersTable.id, user.id)))
+        .limit(1);
+      if (other) {
+        console.warn(`Kept the CU_ID of user ${user.id} because user ${other.id} has the new one.`);
+        cuId = user.cuId;
+      }
+    }
+
+    const values = {
+      memberId: member.memberId,
+      cuId,
+      name: member.name ?? user.name,
+      email: member.email,
+      membershipStatus: member.membershipStatus,
+    };
+    const isChanged = Object.entries(values).some(([key, value]) => user[key as keyof typeof values] !== value);
+    await tx
+      .update(usersTable)
+      // 内容が変わらない場合は、更新日時を変えない
+      .set({ ...values, syncedAt: new Date(), ...(!isChanged && { updatedAt: usersTable.updatedAt }) })
+      .where(eq(usersTable.id, user.id));
+    return user.id;
+  });
+}
+
+
+/**
+ * すべてのユーザーの会員の情報を、LDAP と同期する。
+ *
+ * LDAP からいなくなった会員は、投稿などを残すためユーザーを削除せず、在籍状況を `null` にする（管理画面を利用できなくなる）。
+ *
+ * @throws LDAP から会員を取得できない場合
+ */
+async function syncMembers(): Promise<void> {
+  const members = await fetchMembers();
+  if (members.length === 0) {
+    // 読み取りの権限がない場合も、エラーではなく0件になる。全員がいなくなったものとして扱わない
+    throw new Error('No members are readable in LDAP.');
+  }
+  const membersById = new Map(members.map((member) => [member.memberId, member]));
+  const membersByCuId = Map.groupBy(members, ({ cuId }) => cuId);
+
+  const users = await db
+    .select({ id: usersTable.id, memberId: usersTable.memberId, cuId: usersTable.cuId })
+    .from(usersTable);
+  for (const { id, memberId, cuId } of users) {
+    const candidates = memberId === null ? membersByCuId.get(cuId) ?? [] : [membersById.get(memberId) ?? null];
+    if (candidates.length > 1) {
+      console.warn(`User ${id} is not linked because multiple LDAP members have the same CU_ID.`);
+      continue;
+    }
+    const member = candidates.at(0);
+    if (member) {
+      await saveMember(member);
+    } else if (memberId !== null) {
+      await db
+        .update(usersTable)
+        .set({ membershipStatus: null })
+        .where(and(eq(usersTable.id, id), isNotNull(usersTable.membershipStatus)));
+    }
+  }
+}
+
+
+/**
+ * 会員の情報の同期を1回行う。失敗した場合はログに記録し、次の同期で再試行する。
+ *
+ * @param runtime - 同期処理の状態
+ */
+async function syncOnce(runtime: SyncRuntime): Promise<void> {
+  if (runtime.isRunning) {
+    return;
+  }
+  runtime.isRunning = true;
+  try {
+    await syncMembers();
+  } catch (e) {
+    console.error('Failed to sync members with LDAP:', e);
+  } finally {
+    runtime.isRunning = false;
+  }
+}
+
+
+/**
+ * 会員の情報の定期的な同期を開始する（サーバーの起動時に1回だけ呼び出す）。
+ *
+ * LDAP の接続設定がされていない場合や、間隔が `0` の場合は開始しない。
+ */
+export function startMemberSync(): void {
+  const interval = getMemberSyncInterval();
+  const runtime = getRuntime();
+  if (interval === 0 || runtime.timer || !isLdapConfigured()) {
+    return;
+  }
+  void syncOnce(runtime);
+  runtime.timer = setInterval(() => void syncOnce(runtime), interval);
+}

@@ -5,7 +5,7 @@ import { PostgresError } from 'pg-error-enum';
 import FaqManager from './_components/faq-manager';
 import { FaqCategoryFormSchema, FaqFormSchema, FaqOrderSchema, hasSameIds } from './_lib/faq';
 import { faqCategoriesTable, faqsTable } from '@/db/schema';
-import { checkPermission } from '@/lib/auth';
+import { checkPermission, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 
 import type { JSX } from 'react';
@@ -120,6 +120,7 @@ const KEEP_UPDATED_AT = {
 
 
 export default async function FaqControlPage(): Promise<JSX.Element> {
+  await requirePermission('user');
   const categories = await selectFaqCategories();
 
   async function createCategory(values: FaqCategoryFormValues): Promise<ActionResult<FaqMutationResult>> {

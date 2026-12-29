@@ -35,27 +35,39 @@ class PathSegmentReader {
 }
 
 
+/**
+ * ログインした後に、開こうとしたページに戻るログインの URL を生成する。
+ *
+ * @param request - ページのリクエスト
+ * @returns ログインの URL
+ */
+function createLoginUrl(request: NextRequest): URL {
+  const { pathname, searchParams } = request.nextUrl;
+  const query = new URLSearchParams(searchParams);
+  query.delete('_rsc'); // 画面遷移のリクエストに Next.js が付けるもの
+  const url = new URL('/admin/login', request.url);
+  url.searchParams.set('next', query.size > 0 ? `${pathname}?${query}` : pathname);
+  return url;
+}
+
+
 export async function proxy(request: NextRequest) {
+  // Server Action は、転送すると権限がない理由が画面に届かないため、それぞれの処理での検証（`checkPermission`）に任せる
+  if (request.method === 'POST' && request.headers.has('Next-Action')) {
+    return NextResponse.next();
+  }
+
   const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
   const pathSegments = new PathSegmentReader(request.nextUrl.pathname);
 
   switch (pathSegments.next()) {
     case 'admin': {
       switch (pathSegments.next()) {
-        case 'login': {
-          if (token) {
-            // ログイン済みの場合は管理画面にリダイレクト
-            const controlPanelPath = token.mode === 'root' ? '/admin/control/root' : '/admin/control';
-            return NextResponse.redirect(new URL(controlPanelPath, request.url));
-          } else {
-            // ログインしていない場合はそのままログインページへ
-            return NextResponse.next();
-          }
-        }
         case 'control': {
-          if (!token) {
-            // ログインしていない場合はログインページへリダイレクト
-            return NextResponse.redirect(new URL('/admin/login', request.url));
+          // ユーザーIDのないトークン（以前の Google でのログインで発行されたもの）は、ログインしていないものとして扱う
+          if (!token?.userId) {
+            // ログインしていない場合はログインへリダイレクト
+            return NextResponse.redirect(createLoginUrl(request));
           } else {
             switch (pathSegments.next()) {
               case 'root': {

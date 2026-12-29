@@ -2,7 +2,7 @@ import { and, asc, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 
 import CommentManager from './_components/comment-manager';
 import { postCommentsTable, postContentsTable, postsTable } from '@/db/schema';
-import { checkPermission, getCurrentUserId } from '@/lib/auth';
+import { checkPermission, getCurrentUserId, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 import { ReplyContentSchema } from '@/utils/post-feedback';
 import { findReplyTarget, selectComments, selectRatingSummary } from '@/utils/post-feedback-queries';
@@ -67,6 +67,7 @@ export default async function PostCommentsPage({
 }: {
   params: Promise<{ postId: string }>;
 }): Promise<JSX.Element> {
+  await requirePermission('user');
   const { postId: postIdParameter } = await params;
   const postId = Number(postIdParameter);
   const isValidPostId = /^\d+$/.test(postIdParameter) && Number.isSafeInteger(postId);

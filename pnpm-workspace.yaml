@@ -1,5 +1,6 @@
 allowBuilds:
   esbuild: true
+  kerberos: true
   libpq: true
   sharp: true
   unrs-resolver: true

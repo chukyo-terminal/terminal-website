@@ -5,7 +5,7 @@ import { PostgresError } from 'pg-error-enum';
 import UserManager from './_components/user-manager';
 import { UserCreateFormSchema, UserUpdateFormSchema } from './_lib/user';
 import { sudoersTable, usersTable } from '@/db/schema';
-import { checkPermission } from '@/lib/auth';
+import { checkPermission, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 
 import type { JSX } from 'react';
@@ -67,6 +67,7 @@ function isValidId(id: unknown): id is number {
 
 
 export default async function RootControlPage(): Promise<JSX.Element> {
+  await requirePermission('root');
   const [users, sudoers] = await Promise.all([
     selectUsers(),
     db
@@ -180,11 +181,8 @@ export default async function RootControlPage(): Promise<JSX.Element> {
       return { ok: true, data: user };
     } catch (e) {
       const error = getDatabaseError(e);
-      if (error?.code === PostgresError.UNIQUE_VIOLATION && error.constraint === 'users_email_unique') {
-        return { ok: false, error: 'このメールアドレスは別のユーザーが使用しています。' };
-      }
       if (error?.code === PostgresError.CHECK_VIOLATION && error.constraint === 'valid_email') {
-        return { ok: false, error: 'メールアドレスが正しくありません（m.chukyo-u.ac.jp のアドレスは登録できません）。' };
+        return { ok: false, error: 'メールアドレスが正しくありません。' };
       }
       console.error('Failed to update user:', e);
       return { ok: false, error: '一般管理者の編集に失敗しました。' };

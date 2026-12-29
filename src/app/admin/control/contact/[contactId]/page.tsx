@@ -8,7 +8,7 @@ import { InquirerMessageFormSchema, ReplyFormSchema } from '../_lib/contact';
 import { selectContactDetail, selectStaffUsers } from '../_lib/contact-queries';
 import { buildReplyMailText, getQuotedMessage } from '../_lib/reply-mail';
 import { contactRepliesTable, contactsTable, usersTable } from '@/db/schema';
-import { checkPermission, getCurrentUserId } from '@/lib/auth';
+import { checkPermission, getCurrentUserId, requirePermission } from '@/lib/auth';
 import { toContactMessageId, toReplyMessageId } from '@/utils/contact';
 import { db } from '@/lib/drizzle';
 import { isImapConfigured } from '@/lib/imap';
@@ -114,6 +114,7 @@ export default async function ContactDetailPage({
 }: {
   params: Promise<{ contactId: string }>;
 }): Promise<JSX.Element> {
+  await requirePermission('user');
   const { contactId: contactIdParameter } = await params;
   const contactId = Number(contactIdParameter);
   const isValidContactId = /^\d+$/.test(contactIdParameter) && isValidId(contactId);

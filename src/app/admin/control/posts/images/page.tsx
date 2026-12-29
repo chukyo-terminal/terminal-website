@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 
 import ImageManager from './_components/image-manager';
 import { imagesTable } from '@/db/schema';
-import { checkPermission } from '@/lib/auth';
+import { checkPermission, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 import { selectImageUsages, selectManagedImages } from '@/utils/image-queries';
 import { saveUploadedImage } from '@/utils/image-upload';
@@ -16,6 +16,7 @@ export const dynamic = 'force-dynamic';
 
 
 export default async function ImagesControlPage(): Promise<JSX.Element> {
+  await requirePermission('user');
   const images = await selectManagedImages();
 
   async function handleUploadImage(formData: FormData): Promise<ActionResult<ManagedImage>> {

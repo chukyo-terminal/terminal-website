@@ -4,28 +4,35 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import type { JSX } from 'react';
+import type { ActionResult } from '@/types';
 
 export default function NewPostForm({
   users,
   onCreate,
 }: {
   users: { id: number; name: string; displayName: string | null }[];
-  onCreate: (authorId: number, slug: string, title: string) => Promise<number>;
+  onCreate: (authorId: number, slug: string, title: string) => Promise<ActionResult<number>>;
 }): JSX.Element {
   const router = useRouter();
   const [authorId, setAuthorId] = useState<number>(0);
   const [slug, setSlug] = useState<string>('');
   const [title, setTitle] = useState<string>('');
   const [isCreating, setIsCreating] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <form
       onSubmit={async (e) => {
         e.preventDefault();
         setIsCreating(true);
-        const postId = await onCreate(authorId, slug, title);
+        setError(null);
+        const result = await onCreate(authorId, slug, title);
         setIsCreating(false);
-        router.push(`./${postId}`);
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        router.push(`./${result.data}`);
       }}
       className="flex flex-col gap-4 py-4"
     >
@@ -55,6 +62,7 @@ export default function NewPostForm({
         placeholder="タイトル"
         className="border p-2"
       />
+      {error && <p role="alert" className="text-red-400">{error}</p>}
       <button
         type="submit"
         disabled={isCreating}

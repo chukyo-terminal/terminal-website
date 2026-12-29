@@ -7,7 +7,7 @@ import { db } from '@/lib/drizzle';
 import {
   postContentsTable, postShareLinksTable, postTagsTable, postsTable, tagsTable, usersTable,
 } from '@/db/schema';
-import { checkPermission } from '@/lib/auth';
+import { checkPermission, requirePermission } from '@/lib/auth';
 import { selectManagedImages } from '@/utils/image-queries';
 import { saveUploadedImage } from '@/utils/image-upload';
 import { selectCommentCounts } from '@/utils/post-feedback-queries';
@@ -60,6 +60,7 @@ async function getLatestPostContent(
 
 
 export default async function PostEditPage({ params }: { params: Promise<{ postId: string }> }): Promise<JSX.Element> {
+  await requirePermission('user');
   const { postId: postIdParameter } = await params;
   const postId = Number(postIdParameter);
   const isValidPostId = /^\d+$/.test(postIdParameter) && Number.isSafeInteger(postId);
