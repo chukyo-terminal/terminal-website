@@ -1,7 +1,7 @@
 import ContactList from './_components/contact-list';
 import { parseContactListFilters } from './_lib/contact-list';
 import { selectContactList, selectStaffUsers } from './_lib/contact-queries';
-import { checkPermission, getCurrentUserId } from '@/lib/auth';
+import { checkPermission, getCurrentUserId, requirePermission } from '@/lib/auth';
 import { selectMailSyncStatus, syncContactMail } from '@/utils/contact-mail-sync';
 
 import type { JSX } from 'react';
@@ -16,6 +16,7 @@ export default async function ContactManagementPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<JSX.Element> {
+  await requirePermission('user');
   const [contacts, staffUsers, currentUserId, mailSyncStatus] = await Promise.all([
     selectContactList(),
     selectStaffUsers(),

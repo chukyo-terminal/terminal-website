@@ -5,7 +5,7 @@ import { PostgresError } from 'pg-error-enum';
 import TagManager from './_components/tag-manager';
 import { TagFormSchema, findTagConflict } from './_lib/tag';
 import { postTagsTable, tagsTable } from '@/db/schema';
-import { checkPermission } from '@/lib/auth';
+import { checkPermission, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 
 import type { JSX } from 'react';
@@ -96,6 +96,7 @@ function isValidId(id: unknown): id is number {
 
 
 export default async function TagsControlPage(): Promise<JSX.Element> {
+  await requirePermission('user');
   const tags = await selectTags();
 
   async function createTag(values: TagFormValues): Promise<ActionResult<ManagedTag>> {

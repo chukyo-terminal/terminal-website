@@ -5,7 +5,7 @@ import { PostgresError } from 'pg-error-enum';
 import UserManager from './_components/user-manager';
 import { UserCreateFormSchema, UserUpdateFormSchema } from './_lib/user';
 import { sudoersTable, usersTable } from '@/db/schema';
-import { checkPermission } from '@/lib/auth';
+import { checkPermission, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 
 import type { JSX } from 'react';
@@ -67,6 +67,7 @@ function isValidId(id: unknown): id is number {
 
 
 export default async function RootControlPage(): Promise<JSX.Element> {
+  await requirePermission('root');
   const [users, sudoers] = await Promise.all([
     selectUsers(),
     db

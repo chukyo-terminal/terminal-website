@@ -1,5 +1,5 @@
 import { postContentsTable, postsTable, usersTable } from '@/db/schema';
-import { checkPermission } from '@/lib/auth';
+import { checkPermission, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 
 import NewPostForm from './_components/form';
@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 
 export default async function NewPostPage(): Promise<JSX.Element> {
-
+  await requirePermission('user');
   async function createNewPost(authorId: number, slug: string, title: string): Promise<ActionResult<number>> {
     'use server';
     const permissionError = await checkPermission('user');
