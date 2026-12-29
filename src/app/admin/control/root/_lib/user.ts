@@ -62,7 +62,7 @@ function nonEmptyString(message: string) {
  */
 export const UserCreateFormSchema = z.object({
   cuId: nonEmptyString('CU_IDを入力してください。'),
-  name: nonEmptyString('名前を入力してください。'), // 初期登録時の識別用。Google連携時に自動で上書きされる
+  name: nonEmptyString('名前を入力してください。'), // 初期登録時の識別用。LDAP との同期で自動で上書きされる
   roles: z.array(z.enum(USER_ROLES)),
 });
 

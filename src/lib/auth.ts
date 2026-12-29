@@ -1,10 +1,8 @@
 import { cookies, headers } from 'next/headers';
 
-import { and, eq } from 'drizzle-orm';
 import { getToken } from 'next-auth/jwt';
 
-import { usersTable } from '@/db/schema';
-import { db } from '@/lib/drizzle';
+import { findAccount } from '@/lib/account';
 
 import type { JWT } from 'next-auth/jwt';
 
@@ -27,16 +25,18 @@ async function getRequestToken(): Promise<JWT | null> {
  * Server Actionなどのサーバー側の処理から、現在のリクエストの認可状態を検証する。
  *
  * Server Actionは、ページとは別に直接呼び出すことができるため、Proxyによるページのアクセス制限に頼らず、処理ごとにこの関数で検証すること。
+ * トークンの内容は発行した時点のものなので、管理画面を利用できるかどうかと上級管理者であるかどうかは、毎回データベースで確認する。
  *
  * @param mode - 必要な権限。`'root'` の場合は上級管理者モードでのログインを必要とする
  * @returns 権限がない場合は利用者に表示するメッセージ、権限がある場合は `null`
  */
 export async function checkPermission(mode: 'user' | 'root'): Promise<string | null> {
   const token = await getRequestToken();
-  if (!token) {
+  const account = token?.userId ? await findAccount(token.userId) : null;
+  if (!account) {
     return 'ログインしてください。';
   }
-  if (mode === 'root' && token.mode !== 'root') {
+  if (mode === 'root' && !(token?.mode === 'root' && account.isSudoer)) {
     return 'この操作を行う権限がありません。';
   }
   return null;
@@ -46,22 +46,10 @@ export async function checkPermission(mode: 'user' | 'root'): Promise<string | n
 /**
  * 現在ログインしているユーザーのIDを取得する。
  *
- * 権限の検証は行わないため、先に `checkPermission` で検証すること。
- *
- * @returns ユーザーID。ログインしていない場合や、有効なユーザーが見つからない場合は `null`
+ * @returns ユーザーID。ログインしていない場合や、管理画面を利用できない場合は `null`
  */
 export async function getCurrentUserId(): Promise<number | null> {
   const token = await getRequestToken();
-  // ログイン時と同様に、メールアドレスのローカル部を CU_ID として扱う
-  const cuId = token?.email?.split('@', 1)[0].toUpperCase();
-  if (!cuId) {
-    return null;
-  }
-  const user = await db
-    .select({ id: usersTable.id })
-    .from(usersTable)
-    .where(and(eq(usersTable.cuId, cuId), eq(usersTable.isActive, true)))
-    .limit(1)
-    .then((result) => result.at(0));
-  return user?.id ?? null;
+  const account = token?.userId ? await findAccount(token.userId) : null;
+  return account?.id ?? null;
 }
