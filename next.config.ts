@@ -13,6 +13,9 @@ export default {
     unoptimized: false,
   },
 
+  // ネイティブモジュールを含むため、バンドルしない
+  serverExternalPackages: ['kerberos'],
+
   experimental: {
     webpackBuildWorker: true,
     parallelServerBuildTraces: true,
