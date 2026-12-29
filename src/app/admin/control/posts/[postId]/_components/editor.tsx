@@ -742,9 +742,11 @@ export default function Editor({
     setBusyAction('review');
     try {
       const result = await onRequestReview(submission);
-      setToast(result.ok
-        ? { type: 'success', message: 'レビューを依頼しました。' }
-        : { type: 'error', message: result.error });
+      if (!result.ok) {
+        setToast({ type: 'error', message: result.error });
+        return;
+      }
+      setToast({ type: 'success', message: 'レビューを依頼しました。' });
       router.refresh();
     } catch (e) {
       console.error('Failed to request review:', e);
@@ -764,9 +766,11 @@ export default function Editor({
     setBusyAction('review');
     try {
       const result = await onWithdrawReview();
-      setToast(result.ok
-        ? { type: 'success', message: 'レビューの依頼を取り下げました。' }
-        : { type: 'error', message: result.error });
+      if (!result.ok) {
+        setToast({ type: 'error', message: result.error });
+        return;
+      }
+      setToast({ type: 'success', message: 'レビューの依頼を取り下げました。' });
       router.refresh();
     } catch (e) {
       console.error('Failed to withdraw review:', e);
