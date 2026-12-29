@@ -1,6 +1,3 @@
-import { getSiteUrl } from '@/utils/site-url';
-
-
 /**
  * 検証したチケット。
  */
@@ -24,8 +21,9 @@ export class InvalidTicketError extends Error {
  * ブラウザが送った SPNEGO のトークンに含まれる、このサイト（`HTTP/<サイトのホスト名>`）宛てのチケットを検証する。
  *
  * keytab の鍵だけで検証し、KDC には接続しない。同じトークンの再使用は Kerberos のライブラリが拒否する。
- * 次の環境変数は、Kerberos のライブラリが読み取る。
+ * 次の環境変数を使用する（`KRB5_` で始まるものは、Kerberos のライブラリが読み取る）。
  *
+ * - `NEXTAUTH_URL`: サイトの URL（`NEXT_PUBLIC_APP_URL` は、ビルドしたときの値に固定されるため使用しない）
  * - `KRB5_KTNAME`: keytab のパス
  * - `KRB5_CONFIG`: krb5.conf のパス（省略した場合は `/etc/krb5.conf`）
  *
@@ -34,9 +32,9 @@ export class InvalidTicketError extends Error {
  * @throws `InvalidTicketError` チケットが有効でない場合。それ以外のエラーは、設定の誤りなどで検証できない場合
  */
 export async function verifyTicket(token: string): Promise<VerifiedTicket> {
-  const siteUrl = getSiteUrl();
+  const siteUrl = URL.parse(process.env.NEXTAUTH_URL ?? '');
   if (!siteUrl) {
-    throw new Error('NEXT_PUBLIC_APP_URL is not configured.');
+    throw new Error('NEXTAUTH_URL is not configured.');
   }
   // ネイティブモジュールのため、ログインするときまで読み込まない
   const { default: kerberos } = await import('kerberos');
