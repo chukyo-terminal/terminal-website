@@ -252,7 +252,8 @@ function ImageDetailDialog({
 }: {
   image: ManagedImage;
   onRequestClose: () => void;
-  onRequestDelete: () => void;
+  /** 削除の確認画面を開く（削除できない場合は `null`） */
+  onRequestDelete: (() => void) | null;
 }): JSX.Element {
   const imagePath = getImagePath(image.id);
 
@@ -364,17 +365,19 @@ function ImageDetailDialog({
             )}
           </section>
 
-          <button
-            type="button"
-            onClick={onRequestDelete}
-            className={
-              'mt-auto inline-flex items-center justify-center gap-2 rounded border border-red-500/60 px-4 py-2 '
-              + 'text-sm text-red-300 hover:bg-red-500/10'
-            }
-          >
-            <Trash2 className="h-4 w-4" aria-hidden />
-            この画像を削除
-          </button>
+          {onRequestDelete && (
+            <button
+              type="button"
+              onClick={onRequestDelete}
+              className={
+                'mt-auto inline-flex items-center justify-center gap-2 rounded border border-red-500/60 px-4 py-2 '
+                + 'text-sm text-red-300 hover:bg-red-500/10'
+              }
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
+              この画像を削除
+            </button>
+          )}
         </div>
       </div>
     </ReactModal>
@@ -507,7 +510,8 @@ function ImageCard({
   /** このページでアップロードした画像かどうか */
   isNew: boolean;
   onOpen: () => void;
-  onDelete: () => void;
+  /** 削除の確認画面を開く（削除できない場合は `null`） */
+  onDelete: (() => void) | null;
 }): JSX.Element {
   return (
     <li
@@ -556,15 +560,17 @@ function ImageCard({
               isIconOnly
               className={`${CARD_BUTTON_CLASS_NAME} hover:text-white`}
             />
-            <button
-              type="button"
-              aria-label={`画像「${image.fileName}」を削除`}
-              title="削除"
-              onClick={onDelete}
-              className={`${CARD_BUTTON_CLASS_NAME} hover:text-red-400`}
-            >
-              <Trash2 className="h-4 w-4" aria-hidden />
-            </button>
+            {onDelete && (
+              <button
+                type="button"
+                aria-label={`画像「${image.fileName}」を削除`}
+                title="削除"
+                onClick={onDelete}
+                className={`${CARD_BUTTON_CLASS_NAME} hover:text-red-400`}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -575,6 +581,8 @@ function ImageCard({
 
 type ImageManagerProperties = {
   initialImages: ManagedImage[];
+  /** 画像を削除できるかどうか */
+  canDelete: boolean;
   onUpload: UploadImageAction<ManagedImage>;
   /** 画像を削除する（`isUsageConfirmed` は、記事で使用されていることを確認したうえで削除するかどうか） */
   onDelete: (id: string, isUsageConfirmed: boolean) => Promise<ActionResult>;
@@ -587,7 +595,12 @@ type ImageManagerProperties = {
  * @param properties - 初期表示する画像と、画像を操作するServer Action
  * @returns 生成した画面
  */
-export default function ImageManager({ initialImages, onUpload, onDelete }: ImageManagerProperties): JSX.Element {
+export default function ImageManager({
+  initialImages,
+  canDelete,
+  onUpload,
+  onDelete,
+}: ImageManagerProperties): JSX.Element {
   const searchInputReference = useRef<HTMLInputElement>(null);
   const fileInputReference = useRef<HTMLInputElement>(null);
   const uploadKeyReference = useRef(0);
@@ -731,7 +744,9 @@ export default function ImageManager({ initialImages, onUpload, onDelete }: Imag
         <ImageDetailDialog
           image={modalTarget}
           onRequestClose={closeModal}
-          onRequestDelete={() => setModal({ type: 'delete', imageId: modalTarget.id, fromDetail: true })}
+          onRequestDelete={
+            canDelete ? () => setModal({ type: 'delete', imageId: modalTarget.id, fromDetail: true }) : null
+          }
         />
       )}
 
@@ -957,7 +972,9 @@ export default function ImageManager({ initialImages, onUpload, onDelete }: Imag
                   image={image}
                   isNew={newImageIds.has(image.id)}
                   onOpen={() => setModal({ type: 'detail', imageId: image.id })}
-                  onDelete={() => setModal({ type: 'delete', imageId: image.id, fromDetail: false })}
+                  onDelete={
+                    canDelete ? () => setModal({ type: 'delete', imageId: image.id, fromDetail: false }) : null
+                  }
                 />
               ))}
             </ul>

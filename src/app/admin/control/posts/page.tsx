@@ -4,7 +4,7 @@ import PostList from './_components/post-list';
 import { parsePostListFilters } from './_lib/post-list';
 import { getPostStatus } from './_lib/post-status';
 import { postContentsTable, postTagsTable, postsTable, tagsTable, usersTable } from '@/db/schema';
-import { requirePermission } from '@/lib/auth';
+import { requirePermission, shouldShowAdminFeatures } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 import { selectCommentCounts } from '@/utils/post-feedback-queries';
 import { getFiscalYear } from '@/utils/date';
@@ -20,7 +20,8 @@ export default async function PostManagementPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<JSX.Element> {
-  await requirePermission('user');
+  await requirePermission('member');
+  const isAdmin = await shouldShowAdminFeatures();
   const [latestContents, firstPublications, postTags, commentCounts] = await Promise.all([
     // 各投稿の最新の版
     db
@@ -91,7 +92,12 @@ export default async function PostManagementPage({
 
   return (
     <div className="mx-auto px-4 py-12">
-      <PostList posts={posts} initialFilters={parsePostListFilters(await searchParams)} now={new Date()} />
+      <PostList
+        posts={posts}
+        isAdmin={isAdmin}
+        initialFilters={parsePostListFilters(await searchParams)}
+        now={new Date()}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import Footer from '@/components/layouts/admin/footer';
 import Header from '@/components/layouts/admin/header';
+import { shouldShowAdminFeatures } from '@/lib/auth';
 
 import type { JSX } from 'react';
 
@@ -12,10 +13,10 @@ import type { RootLayoutProps } from '@/types';
  * @param param0 - 子要素
  * @returns 生成したレイアウト
  */
-export default function RootLayout({ children }: RootLayoutProps): JSX.Element {
+export default async function RootLayout({ children }: RootLayoutProps): Promise<JSX.Element> {
   return (
     <div className="flex flex-col min-h-screen">
-      <Header />
+      <Header isAdmin={await shouldShowAdminFeatures()} />
       <main className="container mx-auto px-4 py-16 space-y-32">
         {children}
       </main>

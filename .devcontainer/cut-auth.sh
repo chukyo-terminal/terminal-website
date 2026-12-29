@@ -1,6 +1,6 @@
 #!/bin/bash
 # 管理画面のログインに使う、開発用の cut-auth (LDAP と KDC) を起動する。Dev Container の外 (Docker を使えるホスト) で実行する。
-#   .devcontainer/cut-auth.sh        起動し、開発用の会員と keytab を用意する (何度実行してもよい)
+#   .devcontainer/cut-auth.sh        起動し、開発用の会員・組織と keytab を用意する (何度実行してもよい)
 #   .devcontainer/cut-auth.sh down   データごと削除する
 # 親ディレクトリに cut-auth が必要 (別の場所にある場合は CUT_AUTH_DIR で指定する)。
 set -euo pipefail
@@ -35,11 +35,15 @@ docker network inspect "$DEV_NETWORK" >/dev/null 2>&1 \
 dc up -d --build --wait ldap kdc kadmin
 
 PEOPLE=ou=people,dc=cut,dc=gr,dc=jp
+ORGANIZATION=ou=organization,dc=cut,dc=gr,dc=jp
 LDAPI=ldapi://%2Fdata%2Frun%2Fslapd-localhost.socket
+existing=$(dc exec -T ldap ldapsearch -Q -LLL -o ldif-wrap=no -Y EXTERNAL -H "$LDAPI" -b dc=cut,dc=gr,dc=jp dn </dev/null)
+exists() { grep -qixF "dn: $1" <<<"$existing"; }
+add() { dc exec -T ldap ldapadd -Q -Y EXTERNAL -H "$LDAPI" >/dev/null; }
 # member <会員 ID> <氏名> <学籍番号> <在籍状況>: 会員がなければ追加し、Kerberos の鍵を作る
 member() {
-    ! dc exec -T ldap ldapsearch -Q -Y EXTERNAL -H "$LDAPI" -b "uid=$1,$PEOPLE" -s base dn >/dev/null 2>&1 || return 0
-    dc exec -T ldap ldapadd -Q -Y EXTERNAL -H "$LDAPI" >/dev/null <<LDIF
+    ! exists "uid=$1,$PEOPLE" || return 0
+    add <<LDIF
 dn: uid=$1,$PEOPLE
 objectClass: top
 objectClass: inetOrgPerson
@@ -60,6 +64,81 @@ LDIF
 member 1 "開発 一郎" t999901 active
 member 2 "開発 二郎" t999902 active
 member 3 "開発 三郎" t999903 active
+member 4 "開発 四郎" t999904 active
+member 5 "開発 五郎" t999905 active
+member 6 "開発 六郎" t999906 active
+member 7 "開発 七郎" t999907 active
+member 8 "開発 八郎" t999908 active
+member 9 "開発 九郎" t999909 active
+member 10 "開発 十郎" t999910 active
+
+# department <DN> <名前>: 部署がなければ追加する。以下、DN は ou=organization からの相対 DN
+department() {
+    ! exists "$1,$ORGANIZATION" || return 0
+    local ou=${1%%,*}
+    add <<LDIF
+dn: $1,$ORGANIZATION
+objectClass: top
+objectClass: organizationalUnit
+ou: ${ou#*=}
+ou;lang-ja: $2
+LDIF
+}
+# role <DN> <名前> <在任者の会員 ID (空席なら空)> [上位の役職の DN] [代理元の役職の DN]: 役職がなければ追加する
+role() {
+    ! exists "$1,$ORGANIZATION" || return 0
+    local cn=${1%%,*}
+    add <<LDIF
+dn: $1,$ORGANIZATION
+objectClass: top
+objectClass: organizationalRole
+objectClass: organizationalRoleRelation
+cn: ${cn#*=}
+cn;lang-ja: $2${3:+
+roleOccupant: uid=$3,$PEOPLE}${4:+
+superiorRole: $4,$ORGANIZATION}${5:+
+deputyOfRole: $5,$ORGANIZATION}
+LDIF
+}
+# group <DN> <メンバーの DN>...: グループがなければ追加する
+group() {
+    ! exists "$1,$ORGANIZATION" || return 0
+    local cn=${1%%,*}
+    add <<LDIF
+dn: $1,$ORGANIZATION
+objectClass: top
+objectClass: groupOfNames
+cn: ${cn#*=}
+$(printf 'member: %s\n' "${@:2}")
+LDIF
+}
+development=ou=development-bur
+system=ou=system-development-div,$development
+general=ou=general-affairs-bur
+relations=ou=public-relations-div,$general
+website=ou=official-website-operations-tm,$relations
+executive=ou=executive-ctte,cn=board
+audit=ou=audit-ctte,cn=board
+department "$development" 開発局
+role "cn=director,$development" 局長 6
+department "$system" システム開発課
+role "cn=chief,$system" 課長 2
+role "cn=deputy-chief,$system" 副課長 7 "cn=chief,$system" "cn=chief,$system"
+group "cn=members,$system" "uid=3,$PEOPLE"
+department "$general" 総務局
+role "cn=director,$general" 局長 10
+department "$relations" 広報課
+role "cn=chief,$relations" 課長 ""
+department "$website" 公式サイト運用班
+role "cn=leader,$website" 班長 ""
+group "cn=members,$website" "uid=8,$PEOPLE"
+group cn=board "cn=director,$development,$ORGANIZATION" "cn=director,$general,$ORGANIZATION"
+department "$executive" 執行委員会
+role "cn=president,$executive" 会長 1
+role "cn=vice-president,$executive" 副会長 4 "cn=president,$executive" "cn=president,$executive"
+role "cn=legal-manager,$executive" 法務 5 "cn=vice-president,$executive"
+department "$audit" 監査委員会
+role "cn=operational-auditor,$audit" 運営監査 9
 
 # サイトの principal の keytab。鍵を作り直すと前の keytab は使えなくなるので、ないときだけ作る
 if [ ! -s "$state/http.keytab" ]; then
@@ -88,5 +167,8 @@ CONF
 cat <<MESSAGE
 起動しました。
   .env の LDAP_PASSWORD: $(sed -n 's/^LDAP_WEBSITE_PASSWORD=//p' "$state/.env")
-  会員 ID: 1・2・3 (学籍番号 T999901・T999902・T999903)、パスワード: $password
+  会員 ID: 1〜10 (学籍番号 T999901〜T999910)、パスワード: $password
+    役員: 1 会長・4 副会長・5 法務・6 開発局長・9 運営監査・10 総務局長
+    公式サイト運用班: 8
+    システム開発課: 2 課長・7 副課長・3 所属会員 (役員でも運用班でもない)
 MESSAGE

@@ -4,12 +4,7 @@ import { sudoersTable, usersTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
 import { findMemberByPrincipal } from '@/lib/ldap';
 import { saveMember } from '@/utils/member-sync';
-
-
-/**
- * 在籍中とみなす在籍状況（活動会員・休眠会員・制限会員）。cut-auth がログインを許可する条件と同じ。
- */
-const CURRENT_MEMBERSHIP_STATUSES = ['active', 'inactive', 'restricted'];
+import { CURRENT_MEMBERSHIP_STATUSES } from '@/utils/membership';
 
 
 /**
@@ -17,6 +12,8 @@ const CURRENT_MEMBERSHIP_STATUSES = ['active', 'inactive', 'restricted'];
  */
 export type Account = {
   id: number;
+  /** LDAP の会員ID */
+  memberId: string | null;
   name: string;
   /** 上級管理者であるかどうか */
   isSudoer: boolean;
@@ -33,7 +30,12 @@ export type Account = {
  */
 export async function findAccount(userId: number): Promise<Account | null> {
   const [account] = await db
-    .select({ id: usersTable.id, name: usersTable.name, isSudoer: isNotNull(sudoersTable.id).mapWith(Boolean) })
+    .select({
+      id: usersTable.id,
+      memberId: usersTable.memberId,
+      name: usersTable.name,
+      isSudoer: isNotNull(sudoersTable.id).mapWith(Boolean),
+    })
     .from(usersTable)
     .leftJoin(sudoersTable, eq(sudoersTable.id, usersTable.id))
     .where(and(

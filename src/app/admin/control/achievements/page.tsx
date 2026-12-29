@@ -136,12 +136,12 @@ async function parseAchievementForm(
 
 
 export default async function AchievementsControlPage(): Promise<JSX.Element> {
-  await requirePermission('user');
+  await requirePermission('admin');
   const [achievements, posts] = await Promise.all([selectAchievements(), selectRelatedPostOptions()]);
 
   async function createAchievement(values: AchievementFormValues): Promise<ActionResult<Achievement>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -166,7 +166,7 @@ export default async function AchievementsControlPage(): Promise<JSX.Element> {
     values: AchievementFormValues,
   ): Promise<ActionResult<Achievement>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -195,7 +195,7 @@ export default async function AchievementsControlPage(): Promise<JSX.Element> {
 
   async function deleteAchievement(id: number): Promise<ActionResult> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }

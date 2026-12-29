@@ -2,7 +2,7 @@ import { and, asc, isNull, lte } from 'drizzle-orm';
 
 import { postContentsTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
-import { publishPostVersion } from '@/utils/post-publish';
+import { lockPost, publishPostVersion, selectLatestPostContent } from '@/utils/post-publish';
 
 
 /**
@@ -57,30 +57,41 @@ export function getScheduledPublishInterval(): number {
  * 公開予約の日時を過ぎた版を公開する。
  *
  * 公開予約の時刻を公開日時として記録する（サーバーが停止していた場合も、起動後に公開する）。
- * 行ロックを `SKIP LOCKED` で取得するため、複数のサーバーで同時に実行しても同じ版を二重に公開しない。
+ * 記事ごとに別のトランザクションで公開するため、公開できない記事（スラッグの重複など）があっても、ほかの記事は公開する。
+ * 記事をロックしてから予約を確かめ直すため、複数のサーバーで同時に実行しても同じ版を二重に公開しない。
  *
  * @param now - 基準日時
  * @returns 公開した版の数
  */
 export async function publishDueScheduledPosts(now: Date = new Date()): Promise<number> {
-  return await db.transaction(async (tx) => {
-    const dueVersions = await tx
-      .select({
-        postId: postContentsTable.postId,
-        identifier: postContentsTable.identifier,
-        scheduledPublishAt: postContentsTable.scheduledPublishAt,
-      })
-      .from(postContentsTable)
-      .where(and(isNull(postContentsTable.publishedAt), lte(postContentsTable.scheduledPublishAt, now)))
-      .orderBy(asc(postContentsTable.scheduledPublishAt))
-      .for('update', { skipLocked: true });
+  const dueVersions = await db
+    .select({ postId: postContentsTable.postId, identifier: postContentsTable.identifier })
+    .from(postContentsTable)
+    .where(and(isNull(postContentsTable.publishedAt), lte(postContentsTable.scheduledPublishAt, now)))
+    .orderBy(asc(postContentsTable.scheduledPublishAt));
 
-    for (const version of dueVersions) {
-      // 条件により公開予約の日時は必ず設定されている
-      await publishPostVersion(tx, version.postId, version.identifier, version.scheduledPublishAt!);
+  let publishedCount = 0;
+  for (const { postId, identifier } of dueVersions) {
+    try {
+      const isPublished = await db.transaction(async (tx) => {
+        await lockPost(tx, postId);
+        const latest = await selectLatestPostContent(tx, postId);
+        // ロックを待つ間に、公開・予約の変更・予約の取り消しが行われた場合は何もしない
+        if (latest?.identifier !== identifier || latest.publishedAt || !latest.scheduledPublishAt
+          || latest.scheduledPublishAt > now) {
+          return false;
+        }
+        await publishPostVersion(tx, postId, identifier, latest.scheduledPublishAt);
+        return true;
+      });
+      if (isPublished) {
+        publishedCount++;
+      }
+    } catch (e) {
+      console.error(`Failed to publish the scheduled version of post ${postId}:`, e);
     }
-    return dueVersions.length;
-  });
+  }
+  return publishedCount;
 }
 
 

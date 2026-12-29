@@ -7,7 +7,7 @@ import ContactDetailView from './_components/contact-detail';
 import { InquirerMessageFormSchema, ReplyFormSchema } from '../_lib/contact';
 import { selectContactDetail, selectStaffUsers } from '../_lib/contact-queries';
 import { buildReplyMailText, getQuotedMessage } from '../_lib/reply-mail';
-import { contactRepliesTable, contactsTable, usersTable } from '@/db/schema';
+import { contactRepliesTable, contactsTable } from '@/db/schema';
 import { checkPermission, getCurrentUserId, requirePermission } from '@/lib/auth';
 import { toContactMessageId, toReplyMessageId } from '@/utils/contact';
 import { db } from '@/lib/drizzle';
@@ -88,7 +88,7 @@ async function runContactAction(
   operation: () => Promise<void>,
   fallback: string,
 ): Promise<ActionResult<ContactDetail>> {
-  const permissionError = await checkPermission('user');
+  const permissionError = await checkPermission('admin');
   if (permissionError) {
     return { ok: false, error: permissionError };
   }
@@ -114,7 +114,7 @@ export default async function ContactDetailPage({
 }: {
   params: Promise<{ contactId: string }>;
 }): Promise<JSX.Element> {
-  await requirePermission('user');
+  await requirePermission('admin');
   const { contactId: contactIdParameter } = await params;
   const contactId = Number(contactIdParameter);
   const isValidContactId = /^\d+$/.test(contactIdParameter) && isValidId(contactId);
@@ -147,12 +147,8 @@ export default async function ContactDetailPage({
         throw new ContactActionError('担当者が正しくありません。');
       }
       if (assigneeId !== null) {
-        const assignee = await db
-          .select({ id: usersTable.id })
-          .from(usersTable)
-          .where(and(eq(usersTable.id, assigneeId), eq(usersTable.isActive, true)))
-          .limit(1);
-        if (assignee.length === 0) {
+        const staffUsers = await selectStaffUsers();
+        if (!staffUsers.some(({ id }) => id === assigneeId)) {
           throw new ContactActionError('担当者に指定したユーザーが見つかりませんでした。');
         }
       }
@@ -328,7 +324,7 @@ export default async function ContactDetailPage({
 
   async function handleDeleteContact(): Promise<ActionResult> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }

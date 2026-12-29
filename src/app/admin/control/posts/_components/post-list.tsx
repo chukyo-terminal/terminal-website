@@ -74,10 +74,12 @@ const SELECT_CLASS_NAME = 'w-full rounded border border-gray-600 bg-gray-900 px-
  */
 function PostCard({
   post,
+  isAdmin,
   now,
   onTagSelect,
 }: {
   post: PostListItem;
+  isAdmin: boolean;
   now: Date;
   onTagSelect: (slug: string) => void;
 }): JSX.Element {
@@ -153,26 +155,28 @@ function PostCard({
           </time>
         </span>
         <span className="font-mono break-all text-gray-600">{post.slug}</span>
-        <Link
-          href={`${editPath}/comments`}
-          title="コメント管理を開く"
-          aria-label={
-            `「${post.title}」のコメント管理を開く（${post.commentCount}件`
-            + (post.unrepliedCommentCount > 0 ? `、未返信${post.unrepliedCommentCount}件）` : '）')
-          }
-          className={
-            'relative z-10 ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-gray-400 '
-            + 'hover:bg-gray-700/60 hover:text-emerald-300'
-          }
-        >
-          <MessageSquare className="h-3.5 w-3.5" aria-hidden />
-          <span className="tabular-nums">{post.commentCount}</span>
-          {post.unrepliedCommentCount > 0 && (
-            <span className="rounded-full bg-sky-500/20 px-1.5 text-sky-300 tabular-nums">
-              未返信 {post.unrepliedCommentCount}
-            </span>
-          )}
-        </Link>
+        {isAdmin && (
+          <Link
+            href={`${editPath}/comments`}
+            title="コメント管理を開く"
+            aria-label={
+              `「${post.title}」のコメント管理を開く（${post.commentCount}件`
+              + (post.unrepliedCommentCount > 0 ? `、未返信${post.unrepliedCommentCount}件）` : '）')
+            }
+            className={
+              'relative z-10 ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-gray-400 '
+              + 'hover:bg-gray-700/60 hover:text-emerald-300'
+            }
+          >
+            <MessageSquare className="h-3.5 w-3.5" aria-hidden />
+            <span className="tabular-nums">{post.commentCount}</span>
+            {post.unrepliedCommentCount > 0 && (
+              <span className="rounded-full bg-sky-500/20 px-1.5 text-sky-300 tabular-nums">
+                未返信 {post.unrepliedCommentCount}
+              </span>
+            )}
+          </Link>
+        )}
       </div>
     </li>
   );
@@ -181,6 +185,8 @@ function PostCard({
 
 type PostListProperties = {
   posts: PostListItem[];
+  /** 管理者向けの操作（タグ管理・コメント管理）を表示するかどうか */
+  isAdmin: boolean;
   /** URL から読み取った表示条件 */
   initialFilters: PostListFilters;
   /** 相対時刻（「3時間前」など）の基準日時 */
@@ -194,7 +200,7 @@ type PostListProperties = {
  * @param properties - プロパティ
  * @returns 投稿の一覧
  */
-export default function PostList({ posts, initialFilters, now }: PostListProperties): JSX.Element {
+export default function PostList({ posts, isAdmin, initialFilters, now }: PostListProperties): JSX.Element {
   const searchInputReference = useRef<HTMLInputElement>(null);
   const [filters, setFilters] = useState(initialFilters);
 
@@ -260,10 +266,12 @@ export default function PostList({ posts, initialFilters, now }: PostListPropert
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={TAG_MANAGEMENT_PATH} className={SECONDARY_BUTTON_CLASS_NAME}>
-            <Tags className="h-4 w-4" aria-hidden />
-            タグ管理
-          </Link>
+          {isAdmin && (
+            <Link href={TAG_MANAGEMENT_PATH} className={SECONDARY_BUTTON_CLASS_NAME}>
+              <Tags className="h-4 w-4" aria-hidden />
+              タグ管理
+            </Link>
+          )}
           <Link href={IMAGE_MANAGEMENT_PATH} className={SECONDARY_BUTTON_CLASS_NAME}>
             <Images className="h-4 w-4" aria-hidden />
             画像管理
@@ -440,7 +448,13 @@ export default function PostList({ posts, initialFilters, now }: PostListPropert
           {visiblePosts.length > 0 ? (
             <ul className="flex flex-col gap-3">
               {visiblePosts.map((post) => (
-                <PostCard key={post.id} post={post} now={now} onTagSelect={(slug) => updateFilters({ tag: slug })} />
+                <PostCard
+                  key={post.id}
+                  post={post}
+                  isAdmin={isAdmin}
+                  now={now}
+                  onTagSelect={(slug) => updateFilters({ tag: slug })}
+                />
               ))}
             </ul>
           ) : (

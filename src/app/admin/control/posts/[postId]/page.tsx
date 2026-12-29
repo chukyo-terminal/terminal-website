@@ -1,17 +1,19 @@
-import { and, asc, count, desc, eq } from 'drizzle-orm';
+import { and, asc, count, eq } from 'drizzle-orm';
 
 import Editor from './_components/editor';
-import { PostActionError, syncPostTags, toErrorMessage } from './_lib/post-actions';
-import { PostFormSchema, normalizeDescription } from './_lib/post-form';
+import PostViewer from './_components/post-viewer';
+import { PostActionError, selectPostTags, syncPostTags, toErrorMessage } from './_lib/post-actions';
+import { PostFormSchema, isSameTags, normalizeDescription } from './_lib/post-form';
+import { checkPostPermission } from './_lib/post-permission';
 import { db } from '@/lib/drizzle';
 import {
   postContentsTable, postShareLinksTable, postTagsTable, postsTable, tagsTable, usersTable,
 } from '@/db/schema';
-import { checkPermission, requirePermission } from '@/lib/auth';
+import { checkPermission, requirePermission, shouldShowAdminFeatures } from '@/lib/auth';
 import { selectManagedImages } from '@/utils/image-queries';
 import { saveUploadedImage } from '@/utils/image-upload';
 import { selectCommentCounts } from '@/utils/post-feedback-queries';
-import { getFirstPublishedAt, publishPostVersion } from '@/utils/post-publish';
+import { getFirstPublishedAt, lockPost, publishPostVersion, selectLatestPostContent } from '@/utils/post-publish';
 import { isShareLinkDuration } from '@/utils/post-share';
 import { selectActiveShareLink } from '@/utils/post-share-queries';
 import { selectPostVersions } from '@/utils/post-version-queries';
@@ -20,7 +22,6 @@ import { getFiscalYear } from '@/utils/date';
 import { getPostStatus } from '../_lib/post-status';
 
 import type { JSX } from 'react';
-import type { Transaction } from './_lib/post-actions';
 import type { PostFormValues, PublishResult, SaveResult } from './_lib/post-form';
 import type { ImageInfo, ManagedImage } from '@/utils/images';
 import type { ShareLink, ShareLinkDuration } from '@/utils/post-share';
@@ -36,31 +37,8 @@ export const dynamic = 'force-dynamic';
 const MIN_SCHEDULE_DELAY = 60 * 1000;
 
 
-/**
- * 投稿の最新の版（内容）を取得する。
- *
- * @param executor - クエリを実行するオブジェクト
- * @param postId - 投稿ID
- * @param options - `forUpdate` が `true` の場合は、取得した版の行を更新できないようにロックする（トランザクション内で使う）
- * @returns 最新の版。存在しない場合は `undefined`
- */
-async function getLatestPostContent(
-  executor: Pick<Transaction, 'select'>,
-  postId: number,
-  options: { forUpdate?: boolean } = {},
-) {
-  const query = executor
-    .select()
-    .from(postContentsTable)
-    .where(eq(postContentsTable.postId, postId))
-    .orderBy(desc(postContentsTable.identifier))
-    .limit(1);
-  return await (options.forUpdate ? query.for('update') : query).then((result) => result.at(0));
-}
-
-
 export default async function PostEditPage({ params }: { params: Promise<{ postId: string }> }): Promise<JSX.Element> {
-  await requirePermission('user');
+  const account = await requirePermission('member');
   const { postId: postIdParameter } = await params;
   const postId = Number(postIdParameter);
   const isValidPostId = /^\d+$/.test(postIdParameter) && Number.isSafeInteger(postId);
@@ -70,6 +48,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
       .select({
         slug: postsTable.slug,
         isPrivate: postsTable.isPrivate,
+        authorId: postsTable.authorId,
         authorName: usersTable.name,
         authorDisplayName: usersTable.displayName,
       })
@@ -79,7 +58,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
       .limit(1)
       .then((result) => result.at(0))
     : undefined;
-  const latestContent = post ? await getLatestPostContent(db, postId) : undefined;
+  const latestContent = post ? await selectLatestPostContent(db, postId) : undefined;
 
   if (!post || !latestContent) {
     return (
@@ -90,30 +69,52 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     );
   }
 
-  const [firstPublishedAt, postTags, availableTags, commentCounts, shareLink] = await Promise.all([
+  const [isAdmin, firstPublishedAt, postTags] = await Promise.all([
+    shouldShowAdminFeatures(),
     getFirstPublishedAt(db, postId),
-    db
-      .select({ name: tagsTable.name, slug: tagsTable.slug })
-      .from(postTagsTable)
-      .innerJoin(tagsTable, eq(postTagsTable.tagId, tagsTable.id))
-      .where(eq(postTagsTable.postId, postId))
-      .orderBy(asc(tagsTable.name)),
+    selectPostTags(db, postId),
+  ]);
+  const status = getPostStatus(latestContent.publishedAt, firstPublishedAt);
+  const author = post.authorDisplayName || post.authorName;
+  const initialValues: PostFormValues = {
+    title: latestContent.title,
+    description: latestContent.description,
+    slug: post.slug,
+    isPrivate: post.isPrivate,
+    tags: postTags,
+    content: latestContent.content,
+  };
+
+  if (!isAdmin && post.authorId !== account.id) {
+    return (
+      <div className="mx-auto px-4 py-12">
+        <PostViewer
+          values={initialValues}
+          author={author}
+          status={status}
+          firstPublishedAt={firstPublishedAt}
+          scheduledPublishAt={latestContent.scheduledPublishAt}
+        />
+      </div>
+    );
+  }
+
+  const [availableTags, commentCounts, shareLink] = await Promise.all([
     db
       .select({ name: tagsTable.name, slug: tagsTable.slug, postCount: count(postTagsTable.postId) })
       .from(tagsTable)
       .leftJoin(postTagsTable, eq(tagsTable.id, postTagsTable.tagId))
       .groupBy(tagsTable.id)
       .orderBy(asc(tagsTable.name)),
-    selectCommentCounts(postId).then((result) => result.at(0)),
-    latestContent.publishedAt ? null : selectActiveShareLink(postId, latestContent.identifier),
+    isAdmin ? selectCommentCounts(postId).then((result) => result.at(0)) : undefined,
+    isAdmin && !latestContent.publishedAt ? selectActiveShareLink(postId, latestContent.identifier) : null,
   ]);
-  const status = getPostStatus(latestContent.publishedAt, firstPublishedAt);
 
   async function handleSave(values: PostFormValues): Promise<SaveResult> {
     'use server';
-    const permissionError = await checkPermission('user');
-    if (permissionError) {
-      return { ok: false, error: permissionError };
+    const permission = await checkPostPermission(postId);
+    if (!permission.ok) {
+      return permission;
     }
     const parsed = PostFormSchema.safeParse(values);
     if (!parsed.success) {
@@ -122,58 +123,67 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     const data = { ...parsed.data, description: normalizeDescription(parsed.data.description) };
     try {
       return await db.transaction(async (tx): Promise<SaveResult> => {
-        const currentPost = await tx
-          .select({ slug: postsTable.slug, isPrivate: postsTable.isPrivate })
-          .from(postsTable)
-          .where(eq(postsTable.id, postId))
-          .limit(1)
-          .then((result) => result.at(0));
+        const currentPost = await lockPost(tx, postId);
         // 画面を開いた後に別の画面で保存・公開されている可能性があるため、保存時点の最新の版を取得する
-        const latest = await getLatestPostContent(tx, postId);
+        const latest = await selectLatestPostContent(tx, postId);
         if (!currentPost || !latest) {
           return { ok: false, error: '投稿が見つかりませんでした。' };
+        }
+
+        // スラッグ・非公開設定・タグは版ごとではなく記事ごとに管理しているため、公開済みの記事では、保存時点で公開ページにも反映される
+        const isSettingsChanged = currentPost.slug !== data.slug
+          || currentPost.isPrivate !== data.isPrivate
+          || !isSameTags(await selectPostTags(tx, postId), data.tags);
+        if (isSettingsChanged && !permission.isAdmin && await getFirstPublishedAt(tx, postId)) {
+          return {
+            ok: false,
+            error: '公開済みの記事のスラッグ・非公開設定・タグは、管理者だけが変更できます。画面を再読み込みしてください。',
+          };
         }
 
         const isContentChanged = latest.title !== data.title
           || latest.description !== data.description
           || latest.content !== data.content;
-        // 予約していた内容が変わった場合は、予約を取り消す（変更後の内容は改めて予約してもらう）
-        let isScheduleCanceled = false;
-        if (isContentChanged) {
-          if (latest.publishedAt) {
-            // 公開済みの版は書き換えず、新しい版（下書き）として追加する
-            await tx
-              .insert(postContentsTable)
-              // eslint-disable-next-line unicorn/no-unused-array-method-return
-              .values({
-                postId,
-                title: data.title,
-                description: data.description,
-                content: data.content,
-              });
-          } else {
-            isScheduleCanceled = latest.scheduledPublishAt !== null;
-            await tx
-              .update(postContentsTable)
-              .set({
-                title: data.title,
-                description: data.description,
-                content: data.content,
-                scheduledPublishAt: null,
-              })
-              .where(and(eq(postContentsTable.postId, postId), eq(postContentsTable.identifier, latest.identifier)));
-          }
+        if (isContentChanged && latest.publishedAt) {
+          // 公開済みの版は書き換えず、新しい版（下書き）として追加する
+          await tx
+            .insert(postContentsTable)
+            // eslint-disable-next-line unicorn/no-unused-array-method-return
+            .values({
+              postId,
+              title: data.title,
+              description: data.description,
+              content: data.content,
+            });
+        } else if (isContentChanged) {
+          await tx
+            .update(postContentsTable)
+            .set({
+              title: data.title,
+              description: data.description,
+              content: data.content,
+            })
+            .where(and(eq(postContentsTable.postId, postId), eq(postContentsTable.identifier, latest.identifier)));
         }
 
-        if (currentPost.slug !== data.slug || currentPost.isPrivate !== data.isPrivate) {
+        // 予約していた内容が変わった場合は、予約を取り消す（変更後の内容は改めて予約してもらう）。
+        // 管理者は公開後も設定を変更できるため、管理者による設定だけの変更では取り消さない
+        const isScheduleCanceled = latest.scheduledPublishAt !== null
+          && (isContentChanged || (isSettingsChanged && !permission.isAdmin));
+        if (isScheduleCanceled) {
+          await tx
+            .update(postContentsTable)
+            .set({ scheduledPublishAt: null })
+            .where(and(eq(postContentsTable.postId, postId), eq(postContentsTable.identifier, latest.identifier)));
+        }
+
+        if (isSettingsChanged) {
           await tx
             .update(postsTable)
             .set({ slug: data.slug, isPrivate: data.isPrivate })
             .where(eq(postsTable.id, postId));
+          await syncPostTags(tx, postId, data.tags);
         }
-
-        // タグは版ごとではなく記事ごとに管理しているため、保存時点で公開ページにも反映される
-        await syncPostTags(tx, postId, data.tags);
 
         return { ok: true, savedAt: new Date(), isScheduleCanceled };
       });
@@ -187,19 +197,14 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
 
   async function handlePublish(): Promise<PublishResult> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
     try {
       return await db.transaction(async (tx): Promise<PublishResult> => {
-        const currentPost = await tx
-          .select({ slug: postsTable.slug })
-          .from(postsTable)
-          .where(eq(postsTable.id, postId))
-          .limit(1)
-          .then((result) => result.at(0));
-        const latest = await getLatestPostContent(tx, postId, { forUpdate: true });
+        const currentPost = await lockPost(tx, postId);
+        const latest = await selectLatestPostContent(tx, postId);
         if (!currentPost || !latest) {
           return { ok: false, error: '投稿が見つかりませんでした。' };
         }
@@ -228,7 +233,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
 
   async function handleSchedule(scheduledAtText: string): Promise<ActionResult<Date>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -238,7 +243,8 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     }
     try {
       return await db.transaction(async (tx): Promise<ActionResult<Date>> => {
-        const latest = await getLatestPostContent(tx, postId, { forUpdate: true });
+        await lockPost(tx, postId);
+        const latest = await selectLatestPostContent(tx, postId);
         if (!latest) {
           return { ok: false, error: '投稿が見つかりませんでした。' };
         }
@@ -259,13 +265,14 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
 
   async function handleCancelSchedule(): Promise<ActionResult> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
     try {
       return await db.transaction(async (tx): Promise<ActionResult> => {
-        const latest = await getLatestPostContent(tx, postId, { forUpdate: true });
+        await lockPost(tx, postId);
+        const latest = await selectLatestPostContent(tx, postId);
         if (!latest) {
           return { ok: false, error: '投稿が見つかりませんでした。' };
         }
@@ -285,7 +292,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
 
   async function handleCreateShareLink(days: ShareLinkDuration): Promise<ActionResult<ShareLink>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -294,14 +301,9 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     }
     try {
       return await db.transaction(async (tx): Promise<ActionResult<ShareLink>> => {
-        const currentPost = await tx
-          .select({ isPrivate: postsTable.isPrivate })
-          .from(postsTable)
-          .where(eq(postsTable.id, postId))
-          .limit(1)
-          .then((result) => result.at(0));
-        // 同時に発行されても先に発行したリンクが無効にならないよう、版をロックしてから確認する
-        const latest = await getLatestPostContent(tx, postId, { forUpdate: true });
+        // 同時に発行されても先に発行したリンクが無効にならないよう、ロックしてから確認する
+        const currentPost = await lockPost(tx, postId);
+        const latest = await selectLatestPostContent(tx, postId);
         if (!currentPost || !latest) {
           return { ok: false, error: '投稿が見つかりませんでした。' };
         }
@@ -338,13 +340,14 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
 
   async function handleRevokeShareLink(): Promise<ActionResult> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
     try {
       return await db.transaction(async (tx): Promise<ActionResult> => {
-        const latest = await getLatestPostContent(tx, postId, { forUpdate: true });
+        await lockPost(tx, postId);
+        const latest = await selectLatestPostContent(tx, postId);
         if (!latest) {
           return { ok: false, error: '投稿が見つかりませんでした。' };
         }
@@ -364,9 +367,9 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
 
   async function handleLoadHistory(): Promise<ActionResult<PostVersion[]>> {
     'use server';
-    const permissionError = await checkPermission('user');
-    if (permissionError) {
-      return { ok: false, error: permissionError };
+    const permission = await checkPostPermission(postId);
+    if (!permission.ok) {
+      return permission;
     }
     try {
       return { ok: true, data: await selectPostVersions(postId) };
@@ -378,7 +381,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
 
   async function handleSetVersionPrivate(identifier: number, isPrivate: boolean): Promise<ActionResult<PostVersion[]>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -387,7 +390,8 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     }
     try {
       await db.transaction(async (tx) => {
-        // 同時に操作されても公開中の版がなくならないよう、記事のすべての版をロックしてから確認する
+        // 同時に操作されても公開中の版がなくならないよう、ロックしてから確認する
+        await lockPost(tx, postId);
         const versions = await tx
           .select({
             identifier: postContentsTable.identifier,
@@ -396,8 +400,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
             updatedAt: postContentsTable.updatedAt,
           })
           .from(postContentsTable)
-          .where(eq(postContentsTable.postId, postId))
-          .for('update');
+          .where(eq(postContentsTable.postId, postId));
         const target = versions.find((version) => version.identifier === identifier);
         if (!target) {
           throw new PostActionError('指定された版が見つかりませんでした。');
@@ -438,7 +441,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
 
   async function handleLoadImages(): Promise<ActionResult<ManagedImage[]>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('member');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -454,15 +457,9 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     <div className="mx-auto px-4 py-12">
       <Editor
         postId={postId}
-        initialValues={{
-          title: latestContent.title,
-          description: latestContent.description,
-          slug: post.slug,
-          isPrivate: post.isPrivate,
-          tags: postTags,
-          content: latestContent.content,
-        }}
-        author={post.authorDisplayName || post.authorName}
+        initialValues={initialValues}
+        author={author}
+        isAdmin={isAdmin}
         status={status}
         publishedYear={firstPublishedAt ? getFiscalYear(firstPublishedAt) : null}
         expectedYear={getFiscalYear(new Date())}

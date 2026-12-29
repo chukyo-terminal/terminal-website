@@ -17,19 +17,27 @@ type NavItem = {
   href: string;
   onClick?: () => void;
   mode: 'user' | 'root' | 'all';
+  /** 管理者にだけ表示するかどうか */
+  isAdminOnly?: boolean;
 };
 
 
 const baseNavItems: NavItem[] = [
-  { name: '活動実績管理', href: '/admin/control/achievements', onClick: undefined, mode: 'user' },
+  { name: '活動実績管理', href: '/admin/control/achievements', onClick: undefined, mode: 'user', isAdminOnly: true },
   { name: '投稿管理', href: '/admin/control/posts', onClick: undefined, mode: 'user' },
-  { name: 'Q&A管理', href: '/admin/control/faq', onClick: undefined, mode: 'user' },
-  { name: 'お問い合わせ管理', href: '/admin/control/contact', onClick: undefined, mode: 'user' },
+  { name: 'Q&A管理', href: '/admin/control/faq', onClick: undefined, mode: 'user', isAdminOnly: true },
+  { name: 'お問い合わせ管理', href: '/admin/control/contact', onClick: undefined, mode: 'user', isAdminOnly: true },
   { name: 'ログアウト', href: '#', onClick: () => signOut({ callbackUrl: '/' }), mode: 'all' },
 ];
 
 
-export default function Header() {
+/**
+ * 管理画面のヘッダー。
+ *
+ * @param properties - プロパティ
+ * @returns ヘッダー
+ */
+export default function Header({ isAdmin }: { isAdmin: boolean }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { data: session, update } = useSession();
@@ -45,13 +53,14 @@ export default function Header() {
     router.push(redirect || '/admin/control');
   };
 
+  const visibleNavItems = baseNavItems.filter((item) => isAdmin || !item.isAdminOnly);
   const navItems: NavItem[] = (() => {
     if (session?.user) { // ログイン必須なので、session.userは必ず存在する
       if (session.user.isSudoer) {
         if (session.user.mode === 'root') {
           return [
             { name: '権限降格', href: '#', onClick: () => privilegeDemotion(), mode: 'root' },
-            ...baseNavItems.map(item =>
+            ...visibleNavItems.map(item =>
               item.mode === 'user'
                 ? { ...item, onClick: () => privilegeDemotion(item.href) }
                 : { ...item },
@@ -60,11 +69,11 @@ export default function Header() {
         } else if (session.user.mode === 'user') {
           return [
             { name: '権限昇格', href: '#', onClick: () => privilegeEscalation(), mode: 'user' },
-            ...baseNavItems.map(item => ({ ...item })),
+            ...visibleNavItems.map(item => ({ ...item })),
           ];
         }
       } else {
-        return baseNavItems.map(item => ({ ...item }));
+        return visibleNavItems.map(item => ({ ...item }));
       }
     }
     return [];

@@ -16,7 +16,7 @@ export default async function ContactManagementPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<JSX.Element> {
-  await requirePermission('user');
+  await requirePermission('admin');
   const [contacts, staffUsers, currentUserId, mailSyncStatus] = await Promise.all([
     selectContactList(),
     selectStaffUsers(),
@@ -26,7 +26,7 @@ export default async function ContactManagementPage({
 
   async function handleSyncMail(): Promise<ActionResult<MailSyncResult>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }

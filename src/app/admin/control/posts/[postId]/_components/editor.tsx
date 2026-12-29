@@ -273,6 +273,8 @@ type EditorProperties = {
   initialValues: PostFormValues;
   /** 著者の表示名 */
   author: string;
+  /** 管理者向けの操作（公開・限定共有・コメント管理など）を表示するかどうか */
+  isAdmin: boolean;
   status: PostStatus;
   /** 公開年度（未公開の場合は `null`） */
   publishedYear: number | null;
@@ -323,6 +325,7 @@ export default function Editor({
   postId,
   initialValues,
   author,
+  isAdmin,
   status,
   publishedYear,
   expectedYear,
@@ -372,6 +375,8 @@ export default function Editor({
   const draftStorageKey = getDraftStorageKey(postId);
   const isDirty = !isSamePostFormValues(values, savedValues);
   const canPublish = isDirty || status !== 'published';
+  // スラッグ・非公開設定・タグは保存した時点で公開ページに反映されるため、公開済みの記事では管理者だけが変更できる
+  const canEditSettings = isAdmin || status === 'draft';
   const isUploadingImage = uploadingImageCount > 0;
   // 画面幅が狭い場合は並べて表示できないため、エディタのみを表示する
   const effectiveViewMode: ViewMode = viewMode === 'split' && !isDesktop ? 'edit' : viewMode;
@@ -713,7 +718,8 @@ export default function Editor({
     if (!storedDraft) {
       return;
     }
-    const draftValues = storedDraft.values;
+    const { slug, isPrivate, tags } = savedValues;
+    const draftValues = canEditSettings ? storedDraft.values : { ...storedDraft.values, slug, isPrivate, tags };
     setValues(draftValues);
     const view = editorViewReference.current;
     if (view) {
@@ -847,7 +853,7 @@ export default function Editor({
           </span>
         )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto">
-          {status !== 'published' && (
+          {isAdmin && status !== 'published' && (
             <button
               type="button"
               onClick={() => setOpenedModal('share')}
@@ -877,27 +883,29 @@ export default function Editor({
             <History className="h-4 w-4" aria-hidden />
             編集履歴
           </button>
-          <Link
-            href={`/admin/control/posts/${postId}/comments`}
-            onClick={(event) => {
-              if (isDirty && !globalThis.confirm('保存されていない変更があります。このページを離れますか？')) {
-                event.preventDefault();
+          {isAdmin && (
+            <Link
+              href={`/admin/control/posts/${postId}/comments`}
+              onClick={(event) => {
+                if (isDirty && !globalThis.confirm('保存されていない変更があります。このページを離れますか？')) {
+                  event.preventDefault();
+                }
+              }}
+              className={
+                'inline-flex items-center gap-1.5 rounded border border-gray-600 px-2.5 py-1 text-sm text-gray-300 '
+                + 'hover:border-gray-500 hover:bg-gray-800 hover:text-white'
               }
-            }}
-            className={
-              'inline-flex items-center gap-1.5 rounded border border-gray-600 px-2.5 py-1 text-sm text-gray-300 '
-              + 'hover:border-gray-500 hover:bg-gray-800 hover:text-white'
-            }
-          >
-            <MessageSquare className="h-4 w-4" aria-hidden />
-            コメント
-            <span className="tabular-nums text-gray-400">{commentCount}</span>
-            {unrepliedCommentCount > 0 && (
-              <span className="rounded-full bg-sky-500/20 px-1.5 text-xs text-sky-300 tabular-nums">
-                未返信 {unrepliedCommentCount}
-              </span>
-            )}
-          </Link>
+            >
+              <MessageSquare className="h-4 w-4" aria-hidden />
+              コメント
+              <span className="tabular-nums text-gray-400">{commentCount}</span>
+              {unrepliedCommentCount > 0 && (
+                <span className="rounded-full bg-sky-500/20 px-1.5 text-xs text-sky-300 tabular-nums">
+                  未返信 {unrepliedCommentCount}
+                </span>
+              )}
+            </Link>
+          )}
           {publicUrl && (
             <a
               href={publicUrl}
@@ -994,9 +1002,12 @@ export default function Editor({
               onChange={(tags) => updateField('tags', tags)}
               describedBy={fieldErrors.tags ? 'post-tags-error' : 'post-tags-hint'}
               isInvalid={!!fieldErrors.tags}
+              isDisabled={!canEditSettings}
             />
             <p id="post-tags-hint" className="text-xs text-gray-500">
-              既存のタグから選ぶか、新しいタグを作成できます。タグの変更は、保存するとすぐに公開ページに反映されます。
+              {canEditSettings
+                ? '既存のタグから選ぶか、新しいタグを作成できます。タグの変更は、保存するとすぐに公開ページに反映されます。'
+                : '公開済みの記事のタグは、管理者だけが変更できます。'}
             </p>
           </Field>
         </div>
@@ -1008,11 +1019,15 @@ export default function Editor({
               value={values.slug}
               onChange={(event) => updateField('slug', event.target.value.toLowerCase().replaceAll(/[\s_]+/g, '-'))}
               placeholder="example-post"
+              disabled={!canEditSettings}
               spellCheck={false}
               autoCapitalize="none"
               aria-invalid={!!fieldErrors.slug}
               aria-describedby={fieldErrors.slug ? 'post-slug-error' : 'post-slug-url'}
-              className={`${INPUT_CLASS_NAME} font-mono ${fieldErrors.slug ? 'border-red-500' : 'border-gray-600'}`}
+              className={
+                `${INPUT_CLASS_NAME} font-mono disabled:cursor-not-allowed disabled:opacity-60 `
+                + (fieldErrors.slug ? 'border-red-500' : 'border-gray-600')
+              }
             />
             <p id="post-slug-url" className="text-xs break-all text-gray-500">
               URL: /posts/{urlYear}/{values.slug || '…'}
@@ -1024,10 +1039,16 @@ export default function Editor({
               </p>
             )}
           </Field>
-          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-700 p-3">
+          <label
+            className={
+              'flex items-start gap-3 rounded-lg border border-gray-700 p-3 '
+              + (canEditSettings ? 'cursor-pointer' : 'cursor-not-allowed opacity-60')
+            }
+          >
             <input
               type="checkbox"
               checked={values.isPrivate}
+              disabled={!canEditSettings}
               onChange={(event) => updateField('isPrivate', event.target.checked)}
               className="mt-1 h-4 w-4 accent-emerald-500"
             />
@@ -1133,44 +1154,48 @@ export default function Editor({
                 : <Save className="h-4 w-4" aria-hidden />}
               {busyAction === 'save' ? '保存中…' : '保存'}
             </button>
-            <button
-              type="button"
-              onClick={openScheduleDialog}
-              disabled={!canPublish || busyAction !== null || isUploadingImage}
-              title={
-                isUploadingImage
-                  ? '画像のアップロードが終わるまで予約できません'
-                  : (canPublish ? undefined : '公開されていない変更はありません')
-              }
-              className={
-                'inline-flex items-center gap-1.5 rounded border border-blue-500/60 px-3 py-1.5 text-sm font-medium '
-                + 'text-blue-200 enabled:hover:bg-blue-950 disabled:cursor-not-allowed disabled:opacity-50'
-              }
-            >
-              {busyAction === 'schedule'
-                ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
-                : <CalendarClock className="h-4 w-4" aria-hidden />}
-              {scheduledPublishAt ? '予約を変更' : '予約公開'}
-            </button>
-            <button
-              type="button"
-              onClick={openPublishDialog}
-              disabled={!canPublish || busyAction !== null || isUploadingImage}
-              title={
-                isUploadingImage
-                  ? '画像のアップロードが終わるまで公開できません'
-                  : (canPublish ? undefined : '公開されていない変更はありません')
-              }
-              className={
-                'inline-flex items-center gap-1.5 rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white '
-                + 'enabled:hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
-              }
-            >
-              {busyAction === 'publish'
-                ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
-                : <Send className="h-4 w-4" aria-hidden />}
-              {status === 'draft' ? '公開' : '更新を公開'}
-            </button>
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={openScheduleDialog}
+                  disabled={!canPublish || busyAction !== null || isUploadingImage}
+                  title={
+                    isUploadingImage
+                      ? '画像のアップロードが終わるまで予約できません'
+                      : (canPublish ? undefined : '公開されていない変更はありません')
+                  }
+                  className={
+                    'inline-flex items-center gap-1.5 rounded border border-blue-500/60 px-3 py-1.5 text-sm font-medium '
+                    + 'text-blue-200 enabled:hover:bg-blue-950 disabled:cursor-not-allowed disabled:opacity-50'
+                  }
+                >
+                  {busyAction === 'schedule'
+                    ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
+                    : <CalendarClock className="h-4 w-4" aria-hidden />}
+                  {scheduledPublishAt ? '予約を変更' : '予約公開'}
+                </button>
+                <button
+                  type="button"
+                  onClick={openPublishDialog}
+                  disabled={!canPublish || busyAction !== null || isUploadingImage}
+                  title={
+                    isUploadingImage
+                      ? '画像のアップロードが終わるまで公開できません'
+                      : (canPublish ? undefined : '公開されていない変更はありません')
+                  }
+                  className={
+                    'inline-flex items-center gap-1.5 rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white '
+                    + 'enabled:hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50'
+                  }
+                >
+                  {busyAction === 'publish'
+                    ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
+                    : <Send className="h-4 w-4" aria-hidden />}
+                  {status === 'draft' ? '公開' : '更新を公開'}
+                </button>
+              </>
+            )}
           </div>
         </div>
       </section>
@@ -1349,7 +1374,7 @@ export default function Editor({
           isPostPrivate={savedValues.isPrivate}
           hasUnsavedChanges={isDirty}
           onLoad={onLoadHistory}
-          onSetPrivate={onSetVersionPrivate}
+          onSetPrivate={isAdmin ? onSetVersionPrivate : null}
         />
       )}
     </div>

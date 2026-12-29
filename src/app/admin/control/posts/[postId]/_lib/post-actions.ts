@@ -1,4 +1,4 @@
-import { DrizzleQueryError, and, eq, inArray, or } from 'drizzle-orm';
+import { DrizzleQueryError, and, asc, eq, inArray, or } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { PostgresError } from 'pg-error-enum';
 
@@ -64,6 +64,23 @@ export function toErrorMessage(e: unknown, fallback: string): string {
       return fallback;
     }
   }
+}
+
+
+/**
+ * 記事に設定されているタグを取得する。
+ *
+ * @param executor - クエリを実行するオブジェクト
+ * @param postId - 投稿ID
+ * @returns 名前の順に並べたタグ
+ */
+export async function selectPostTags(executor: Pick<Transaction, 'select'>, postId: number): Promise<PostTag[]> {
+  return await executor
+    .select({ name: tagsTable.name, slug: tagsTable.slug })
+    .from(postTagsTable)
+    .innerJoin(tagsTable, eq(postTagsTable.tagId, tagsTable.id))
+    .where(eq(postTagsTable.postId, postId))
+    .orderBy(asc(tagsTable.name));
 }
 
 

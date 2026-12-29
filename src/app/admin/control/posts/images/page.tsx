@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 
 import ImageManager from './_components/image-manager';
 import { imagesTable } from '@/db/schema';
-import { checkPermission, requirePermission } from '@/lib/auth';
+import { checkPermission, requirePermission, shouldShowAdminFeatures } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 import { selectImageUsages, selectManagedImages } from '@/utils/image-queries';
 import { saveUploadedImage } from '@/utils/image-upload';
@@ -16,8 +16,8 @@ export const dynamic = 'force-dynamic';
 
 
 export default async function ImagesControlPage(): Promise<JSX.Element> {
-  await requirePermission('user');
-  const images = await selectManagedImages();
+  await requirePermission('member');
+  const [images, isAdmin] = await Promise.all([selectManagedImages(), shouldShowAdminFeatures()]);
 
   async function handleUploadImage(formData: FormData): Promise<ActionResult<ManagedImage>> {
     'use server';
@@ -39,7 +39,8 @@ export default async function ImagesControlPage(): Promise<JSX.Element> {
 
   async function handleDeleteImage(id: string, isUsageConfirmed: boolean): Promise<ActionResult> {
     'use server';
-    const permissionError = await checkPermission('user');
+    // 公開中の記事で使われている画像もあるため、削除できるのは管理者だけにする
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -63,5 +64,12 @@ export default async function ImagesControlPage(): Promise<JSX.Element> {
     }
   }
 
-  return <ImageManager initialImages={images} onUpload={handleUploadImage} onDelete={handleDeleteImage} />;
+  return (
+    <ImageManager
+      initialImages={images}
+      canDelete={isAdmin}
+      onUpload={handleUploadImage}
+      onDelete={handleDeleteImage}
+    />
+  );
 }
