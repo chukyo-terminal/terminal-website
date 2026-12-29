@@ -1,0 +1,15 @@
+# cut-auth の compose.yaml に重ねる、開発用の設定 (cut-auth.sh が使う)
+services:
+  ldap:
+    ports: !reset []
+  kdc:
+    ports: !override
+      - "127.0.0.1:${DEV_KDC_PORT:?}:88/tcp"
+      - "127.0.0.1:${DEV_KDC_PORT:?}:88/udp"
+  kadmin:
+    ports: !reset []
+
+networks:
+  default: !override
+    name: ${DEV_NETWORK:?}
+    external: true

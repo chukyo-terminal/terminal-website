@@ -156,4 +156,7 @@ bun.lock
 /.secrets/*
 !/.secrets/*.sample
 
+# 開発用の cut-auth の証明書・パスワード・keytab (.devcontainer/cut-auth.sh が作る)
+/.devcontainer/.cut-auth
+
 next-env.d.ts
