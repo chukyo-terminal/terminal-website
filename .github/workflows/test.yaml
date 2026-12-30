@@ -1,0 +1,50 @@
+name: Test
+
+permissions:
+  contents: read
+
+on:
+  push:
+    paths:
+    - '!**.md'
+    - '!.github/**'
+    - 'src/**'
+    - 'eslint.config.ts'
+    - '.github/workflows/test.yaml'
+    - 'package.json'
+    - 'pnpm-lock.yaml'
+  workflow_dispatch:
+
+jobs:
+  eslint:
+    name: ESLint
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Install Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: '26'
+    - name: Cache dependencies & build
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.npm
+          ~/.pnpm-store
+          node_modules
+          .next/cache
+        key: ${{ runner.os }}-node-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: |
+          ${{ runner.os }}-node-
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install libpq-dev python3 g++ make
+        sudo npm install -g pnpm
+        pnpm install
+        pnpm run next:typegen
+    - name: Run ESLint
+      run: pnpm run lint
+      env:
+        CI: true
+        NODE_ENV: development
