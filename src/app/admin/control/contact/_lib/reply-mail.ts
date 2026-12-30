@@ -108,7 +108,11 @@ export function buildReplyTemplate({ inquirerName, staffName, messages }: {
     `${inquirerName} 様`,
     '',
     ...(greeting ? [greeting] : []),
-    staffName ? `${SENDER_ORGANIZATION_NAME} の${staffName.split(' ', 1)[0]}${messages.at(-1)?.isFromInquirer ? 'です。' : 'と申します。' }` : `${SENDER_ORGANIZATION_NAME}です。`,
+    staffName
+      ? `${SENDER_ORGANIZATION_NAME} の${staffName.split(' ', 1)[0]}${
+        messages.at(-1)?.isFromInquirer ? 'です。' : 'と申します。'
+      }`
+      : `${SENDER_ORGANIZATION_NAME}です。`,
     '',
     '',
   ].join('\n');

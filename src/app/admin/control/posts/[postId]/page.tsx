@@ -199,7 +199,8 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         // 管理者は公開後も設定を変更できるため、管理者による設定だけの変更では無効にしない
         const isUnpublishedVersionChanged = !latest.publishedAt
           && (isContentChanged || (isSettingsChanged && !permission.isAdmin));
-        const isReviewInvalidated = isUnpublishedVersionChanged && await invalidateReview(tx, postId, latest.identifier);
+        const isReviewInvalidated =
+          isUnpublishedVersionChanged && await invalidateReview(tx, postId, latest.identifier);
         const isScheduleCanceled = isUnpublishedVersionChanged && latest.scheduledPublishAt !== null;
         if (isScheduleCanceled) {
           await tx

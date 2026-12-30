@@ -67,7 +67,12 @@ export default async function Posts({
       tags: publishedPostsView.tags,
     })
     .from(publishedPostsView)
-    .where(selectedTags.length > 0 ? arrayContains(publishedPostsView.tags, sql`${JSON.stringify(selectedTags.map((tag) => ({ slug: tag.slug })))}::JSONB`) : undefined);
+    .where(selectedTags.length > 0
+      ? arrayContains(
+        publishedPostsView.tags,
+        sql`${JSON.stringify(selectedTags.map((tag) => ({ slug: tag.slug })))}::JSONB`,
+      )
+      : undefined);
 
   const siteUrl = getSiteUrl();
 

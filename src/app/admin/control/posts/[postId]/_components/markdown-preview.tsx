@@ -283,7 +283,9 @@ export default function MarkdownPreview({
           <div className="shrink-0 text-sm text-gray-400 sm:ml-4">
             <p className="mb-1">著者: {author}</p>
             <p>
-              投稿日: {publishedAt ? <time dateTime={publishedAt.toISOString()}>{formatDateTime(publishedAt)}</time> : '未公開'}
+              投稿日: {publishedAt
+                ? <time dateTime={publishedAt.toISOString()}>{formatDateTime(publishedAt)}</time>
+                : '未公開'}
             </p>
           </div>
         </header>

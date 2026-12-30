@@ -166,13 +166,17 @@ export default async function BylawsPage(): Promise<JSX.Element> {
                           {paragraph.Item.map((item, index_i) => (
                             <li key={`article-${index_a}-${index_p}-${index_i}`}>
                               {/* eslint-disable-next-line no-irregular-whitespace */}
-                              <span className="font-semibold">{item.ItemTitle}</span>　<ItemSentence sentence={item.ItemSentence} />
+                              <span className="font-semibold">{item.ItemTitle}</span>　<ItemSentence
+                                sentence={item.ItemSentence}
+                              />
                               {item.Subitem1 && (
                                 <ul>
                                   {item.Subitem1.map((subitem1, index_s) => (
                                     <li key={`article-${index_a}-${index_p}-${index_i}-${index_s}`} className="ml-8">
                                       {/* eslint-disable-next-line no-irregular-whitespace */}
-                                      <span className="font-semibold">{subitem1.Subitem1Title}</span>　<Sentences sentence={subitem1.Subitem1Sentence.Sentence} />
+                                      <span className="font-semibold">{subitem1.Subitem1Title}</span>　<Sentences
+                                        sentence={subitem1.Subitem1Sentence.Sentence}
+                                      />
                                     </li>
                                   ))}
                                 </ul>
@@ -205,13 +209,17 @@ export default async function BylawsPage(): Promise<JSX.Element> {
                   {paragraph.Item.map((item, index_i) => (
                     <li key={`suppl-${index_p}-${index_i}`}>
                       {/* eslint-disable-next-line no-irregular-whitespace */}
-                      <span className="font-semibold">{item.ItemTitle}</span>　<ItemSentence sentence={item.ItemSentence} />
+                      <span className="font-semibold">{item.ItemTitle}</span>　<ItemSentence
+                        sentence={item.ItemSentence}
+                      />
                       {item.Subitem1 && (
                         <ul>
                           {item.Subitem1.map((subitem1, index_s) => (
                             <li key={`suppl-${index_p}-${index_i}-${index_s}`}>
                               {/* eslint-disable-next-line no-irregular-whitespace */}
-                              <span>{subitem1.Subitem1Title}</span>　<Sentences sentence={subitem1.Subitem1Sentence.Sentence} />
+                              <span>{subitem1.Subitem1Title}</span>　<Sentences
+                                sentence={subitem1.Subitem1Sentence.Sentence}
+                              />
                             </li>
                           ))}
                         </ul>

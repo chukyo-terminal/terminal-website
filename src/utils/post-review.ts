@@ -447,7 +447,10 @@ export async function selectActiveReviewStatuses(): Promise<Map<number, ReviewSt
       eq(postReviewRequestsTable.postIdentifier, postContentsTable.identifier),
     ))
     // 公開されていない版は、記事ごとに最新の1件だけ
-    .where(and(inArray(postReviewRequestsTable.status, ['pending', 'approved']), isNull(postContentsTable.publishedAt)));
+    .where(and(
+      inArray(postReviewRequestsTable.status, ['pending', 'approved']),
+      isNull(postContentsTable.publishedAt),
+    ));
   return new Map(rows.map(({ postId, status }) => [postId, status]));
 }
 

@@ -211,7 +211,11 @@ export default function Hero(): JSX.Element {
 
         {isChristmasCommand && !isTyping && <Christmas />}
 
-        <div className={`space-y-4 ${isTyping && command === COMMAND ? 'opacity-0' : 'opacity-100 transition-opacity duration-300'}`}>
+        <div className={`space-y-4 ${
+          isTyping && command === COMMAND
+            ? 'opacity-0'
+            : 'opacity-100 transition-opacity duration-300'
+        }`}>
           <h1>
             <span className="block text-sm text-gray-300 md:text-lg">中京大学プログラミングサークル</span>
             <span className={`${FiraCode.className} block text-5xl font-bold text-emerald-400 md:text-8xl`}>

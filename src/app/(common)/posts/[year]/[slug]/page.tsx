@@ -43,7 +43,9 @@ const COMMENT_RATE_LIMIT_WINDOW = 10 * 60 * 1000;
 const COMMENT_RATE_LIMIT_COUNT = 5;
 
 
-export async function generateMetadata({ params }: { params: Promise<{ year: string; slug: string }> }): Promise<Metadata> {
+export async function generateMetadata(
+  { params }: { params: Promise<{ year: string; slug: string }> },
+): Promise<Metadata> {
   const { year, slug } = await params;
   if (!/^\d{4}$/.test(year)) {
     return {
@@ -79,7 +81,9 @@ export async function generateMetadata({ params }: { params: Promise<{ year: str
 }
 
 
-export default async function Post({ params }: { params: Promise<{ year: string; slug: string }> }): Promise<JSX.Element> {
+export default async function Post(
+  { params }: { params: Promise<{ year: string; slug: string }> },
+): Promise<JSX.Element> {
   const { year, slug } = await params;
   const yearNumber = Number(year);
   if (!/^\d{4}$/.test(year) || !Number.isSafeInteger(yearNumber)) {
@@ -286,7 +290,11 @@ export default async function Post({ params }: { params: Promise<{ year: string;
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-1">
         {post.tags.map((tag) => (
-          <Link key={tag.slug} href={`/posts?tags=${tag.slug}`} className="text-emerald-300 hover:text-emerald-200 hover:underline">
+          <Link
+            key={tag.slug}
+            href={`/posts?tags=${tag.slug}`}
+            className="text-emerald-300 hover:text-emerald-200 hover:underline"
+          >
             #{tag.name}
           </Link>
         ))}

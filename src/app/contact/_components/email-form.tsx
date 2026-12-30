@@ -167,7 +167,8 @@ function SentNotice({ email, onBack }: { email: string; onBack: () => void }): J
         <button
           type="button"
           onClick={onBack}
-          className="px-4 md:px-6 py-2 border border-gray-600 hover:bg-gray-700 text-gray-200 font-medium rounded-md transition-colors duration-200 text-sm md:text-base"
+          className={'px-4 md:px-6 py-2 border border-gray-600 hover:bg-gray-700 text-gray-200 '
+            + 'font-medium rounded-md transition-colors duration-200 text-sm md:text-base'}
         >
           メールアドレスを入力し直す
         </button>

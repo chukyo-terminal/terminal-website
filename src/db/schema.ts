@@ -52,7 +52,8 @@ export const usersTable = pgTable(
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
   (table) => [
     check('valid_cu_id', sql`${table.cuId} ~ '^[A-Z]\\d{5}[md\\d]$'`),
@@ -76,7 +77,8 @@ export const tagsTable = pgTable(
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
   (table) => [
     check('valid_slug', sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
@@ -103,7 +105,8 @@ export const postsTable = pgTable(
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
   (table) => [
     unique('posts_year_slug_unique').on(table.year, table.slug),
@@ -159,7 +162,8 @@ export const postContentsTable = pgTable(
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
   (table) => [
     primaryKey({ columns: [table.postId, table.identifier] }),
@@ -231,7 +235,8 @@ export const postReviewRequestsTable = pgTable(
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
   (table) => [
     foreignKey({
@@ -244,7 +249,10 @@ export const postReviewRequestsTable = pgTable(
     uniqueIndex('post_review_requests_active_unique')
       .on(table.postId, table.postIdentifier)
       .where(sql`${table.status} IN ('pending', 'approved')`),
-    check('valid_review_status', sql`${table.status} IN ('pending', 'approved', 'rejected', 'withdrawn', 'invalidated')`),
+    check(
+      'valid_review_status',
+      sql`${table.status} IN ('pending', 'approved', 'rejected', 'withdrawn', 'invalidated')`,
+    ),
     check('valid_review_stage', sql`
       (${table.route} = 'ordinary' AND ${table.stage} IN ('division', 'executive', 'site'))
       OR (${table.route} = 'organizational' AND ${table.stage} IN ('governance', 'site'))
@@ -309,7 +317,8 @@ export const postRatingsTable = pgTable(
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
   (table) => [
     primaryKey({ columns: [table.postId, table.visitorId] }),
@@ -354,7 +363,8 @@ export const postCommentsTable = pgTable(
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
   (table) => [
     // 起点のコメントを削除すると、スレッド全体を削除する
@@ -380,7 +390,10 @@ export const postCommentsTable = pgTable(
     check('valid_comment_visitor', sql`(${table.authorId} IS NULL) = (${table.visitorId} IS NOT NULL)`),
     check('valid_comment_author_email', sql`(${table.authorId} IS NULL) = (${table.authorEmail} IS NOT NULL)`),
     check('valid_comment_author_name', sql`${table.authorId} IS NULL OR ${table.authorName} IS NULL`),
-    check('valid_comment_email', sql`${table.authorEmail} IS NULL OR ${table.authorEmail} ~* '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$'`),
+    check(
+      'valid_comment_email',
+      sql`${table.authorEmail} IS NULL OR ${table.authorEmail} ~* '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$'`,
+    ),
   ],
 );
 
@@ -447,7 +460,8 @@ export const achievementsTable = pgTable(
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
   (table) => [
     // 投稿IDが設定されていない場合は説明が必須
@@ -473,7 +487,8 @@ export const faqCategoriesTable = pgTable(
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
 );
 
@@ -501,7 +516,8 @@ export const faqsTable = pgTable(
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
   (table) => [
     index('faqs_category_id_index').on(table.categoryId, table.sortOrder),
@@ -534,7 +550,8 @@ export const contactsTable = pgTable(
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
 );
 
@@ -572,7 +589,8 @@ export const contactRepliesTable = pgTable(
     /** 作成日時（管理者の返信は送信日時、問い合わせ者からの返信は受信日時、手動で記録した場合は記録日時） */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
   (table) => [
     index('contact_replies_contact_id_index').on(table.contactId),
@@ -608,7 +626,8 @@ export const mailboxSyncStatesTable = pgTable(
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
 );
 
@@ -617,7 +636,9 @@ export const mailboxSyncStatesTable = pgTable(
  * 公開済み投稿ビュー
  */
 export const publishedPostsView = pgView('published_posts_view').as((qb) => {
-  const tagJsonAgg = sql<{ name: string; slug: string }[]>`COALESCE(JSONB_AGG(JSONB_BUILD_OBJECT('name', ${tagsTable.name}, 'slug', ${tagsTable.slug})), '[]'::JSONB)`.as('tag_agg');
+  const tagJsonAgg = sql<{ name: string; slug: string }[]>`COALESCE(JSONB_AGG(JSONB_BUILD_OBJECT('name', ${
+    tagsTable.name
+  }, 'slug', ${tagsTable.slug})), '[]'::JSONB)`.as('tag_agg');
   const tagQuery = qb
     .select({ tags: tagJsonAgg })
     .from(postTagsTable)

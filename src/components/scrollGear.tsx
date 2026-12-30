@@ -21,7 +21,10 @@ export default function ScrollGear() {
   }, []);
 
   return (
-    <div className="fixed bottom-0 right-0 z-0 overflow-hidden w-[180px] h-[180px] md:w-[270px] md:h-[270px] pointer-events-none">
+    <div
+      className={'fixed bottom-0 right-0 z-0 overflow-hidden w-[180px] '
+        + 'h-[180px] md:w-[270px] md:h-[270px] pointer-events-none'}
+    >
       <Image
         src="/Gear.png"
         alt="Gear"
