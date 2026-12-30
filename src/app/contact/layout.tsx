@@ -1,8 +1,9 @@
 import type React from 'react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import '@/styles/globals.css';
 
-import Header from '@/components/layouts/form/header';
+import Logo from '@/components/elements/logo';
 import { SITE_TITLE } from '@/utils/json-ld';
 
 import type { JSX } from 'react';
@@ -23,7 +24,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: RootLayoutProps): JSX.Element {
   return (
     <>
-      <Header />
+      <div className="container mx-auto px-4 pb-4 mt-4 md:mt-8 item-center justify-center flex">
+        <Link href="/" className="py-6 md:py-8">
+          <Logo className="h-auto w-60 md:w-80" />
+        </Link>
+      </div>
       <main className="container mx-auto px-4 pt-2 md:py-8">
         {children}
       </main>

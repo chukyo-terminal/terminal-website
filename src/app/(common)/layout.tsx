@@ -16,6 +16,15 @@ export const metadata: Metadata = {
 };
 
 
+const NAV_ITEMS = [
+  { name: '概要', href: '/#overview' },
+  { name: '活動実績', href: '/achievements' },
+  { name: '投稿', href: '/posts' },
+  { name: 'Q&A', href: '/faq' },
+  { name: 'お問い合わせ', href: '/contact' },
+];
+
+
 /**
  * 全ページ共通のレイアウトを構成する。
  *
@@ -25,7 +34,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: RootLayoutProps): JSX.Element {
   return (
     <div className="flex flex-col min-h-screen">
-      <Header />
+      <Header items={NAV_ITEMS} breakpoint="md" />
       <main className="container mx-auto px-4 py-16 space-y-32">
         {children}
       </main>
