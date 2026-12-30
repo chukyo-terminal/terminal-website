@@ -13,8 +13,8 @@ type ModalProperties = {
   onRequestClose: () => void;
   contentLabel: string;
   children: React.ReactNode;
-  /** モーダルの大きさ（既定は `'md'`）。`'lg'` は幅を広げ、画面に収まらない場合はスクロールする */
-  size?: 'md' | 'lg';
+  /** モーダルの大きさ（既定は `'md'`）。`'lg'` と `'xl'` は幅を広げ、画面に収まらない場合はスクロールする */
+  size?: 'md' | 'lg' | 'xl';
 };
 
 
@@ -24,6 +24,7 @@ type ModalProperties = {
 const SIZE_CLASS_NAMES = {
   md: 'max-w-md',
   lg: 'max-w-2xl max-h-[90vh] overflow-y-auto',
+  xl: 'max-w-5xl max-h-[90vh] overflow-y-auto',
 } as const;
 
 

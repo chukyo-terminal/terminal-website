@@ -30,6 +30,7 @@ export type NavigationItem = {
 const BREAKPOINT_CLASS_NAMES = {
   md: { desktop: 'hidden md:flex', mobile: 'md:hidden' },
   lg: { desktop: 'hidden lg:flex', mobile: 'lg:hidden' },
+  xl: { desktop: 'hidden xl:flex', mobile: 'xl:hidden' },
 } as const;
 
 

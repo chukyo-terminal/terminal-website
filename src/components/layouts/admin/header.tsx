@@ -21,6 +21,7 @@ const NAV_ITEMS: readonly (NavigationItem & {
   { name: 'レビュー', href: '/admin/control/reviews' },
   { name: 'Q&A管理', href: '/admin/control/faq', isAdminOnly: true },
   { name: 'お問い合わせ管理', href: '/admin/control/contact', isAdminOnly: true },
+  { name: 'プロフィール', href: '/admin/control/profile' },
   { name: 'ログアウト', href: '#', onClick: () => signOut({ callbackUrl: '/' }) },
 ];
 
@@ -32,5 +33,11 @@ const NAV_ITEMS: readonly (NavigationItem & {
  * @returns ヘッダー
  */
 export default function AdminHeader({ isAdmin }: { isAdmin: boolean }): JSX.Element {
-  return <Header items={NAV_ITEMS.filter((item) => isAdmin || !item.isAdminOnly)} breakpoint="lg" />;
+  return (
+    <Header
+      items={NAV_ITEMS.filter((item) => isAdmin || !item.isAdminOnly)}
+      // 管理者は項目が多く、`lg` では1行に収まらない
+      breakpoint={isAdmin ? 'xl' : 'lg'}
+    />
+  );
 }

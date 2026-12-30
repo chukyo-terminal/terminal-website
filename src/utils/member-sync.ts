@@ -98,6 +98,8 @@ async function registerMember(tx: Transaction, member: LdapMember): Promise<numb
       name: member.name ?? member.memberId,
       email: member.email,
       membershipStatus: member.membershipStatus,
+      twitterUsername: member.twitterUsername,
+      githubUsername: member.githubUsername,
       syncedAt: new Date(),
     })
     // 同じ会員が同時にログインした場合は、先に登録されたユーザーを使う
@@ -139,6 +141,8 @@ export async function saveMember(
         name: usersTable.name,
         email: usersTable.email,
         membershipStatus: usersTable.membershipStatus,
+        twitterUsername: usersTable.twitterUsername,
+        githubUsername: usersTable.githubUsername,
       })
       .from(usersTable)
       .where(or(
@@ -165,6 +169,8 @@ export async function saveMember(
       name: member.name ?? user.name,
       email: member.email,
       membershipStatus: member.membershipStatus,
+      twitterUsername: member.twitterUsername,
+      githubUsername: member.githubUsername,
     };
     const isChanged = Object.entries(values).some(([key, value]) => user[key as keyof typeof values] !== value);
     await tx
@@ -181,7 +187,8 @@ export async function saveMember(
  * すべてのユーザーの会員の情報を、LDAP と同期する。
  *
  * 管理画面を利用しない会員の情報を持たないよう、ユーザーの追加は行わない（ログインしたときにだけ追加する）。
- * LDAP からいなくなった会員は、投稿などを残すためユーザーを削除せず、在籍状況を `null` にする（管理画面を利用できなくなる）。
+ * LDAP からいなくなった会員は、投稿などを残すためユーザーを削除せず、在籍状況と連携したアカウントを `null` にする
+ * （管理画面を利用できなくなる）。
  *
  * @throws LDAP から会員を取得できない場合
  */
@@ -213,7 +220,7 @@ async function syncMembers(): Promise<void> {
     } else if (memberId !== null) {
       await db
         .update(usersTable)
-        .set({ membershipStatus: null })
+        .set({ membershipStatus: null, twitterUsername: null, githubUsername: null })
         .where(and(eq(usersTable.id, id), isNotNull(usersTable.membershipStatus)));
     }
   }

@@ -20,6 +20,7 @@ import { ACTION_BUTTON_CLASS_NAME, INPUT_CLASS_NAME } from '@/styles/class-names
 import { formatDateTime } from '@/utils/date';
 import { MAX_IMAGE_FILES_PER_UPLOAD, toImageMarkdown, uploadImageFiles, validateImageFile } from '@/utils/images';
 import { isActiveReviewStatus } from '@/utils/review';
+import { useMediaQuery } from '@/utils/use-media-query';
 
 import HistoryDialog from './history-dialog';
 import ImagePickerDialog from './image-picker-dialog';
@@ -39,14 +40,13 @@ import {
 } from '../_lib/post-form';
 import { getEditorScrollPosition } from '../_lib/scroll-sync';
 import { SHORTCUT_KEYS, formatShortcut, useIsApplePlatform } from '../_lib/shortcuts';
-import { useMediaQuery } from '../_lib/use-media-query';
 
 import type { JSX, MouseEvent, ReactNode } from 'react';
 import type { CursorInfo } from './markdown-editor';
 import type { MarkdownPreviewHandle } from './markdown-preview';
-import type { ViewMode } from './markdown-toolbar';
 import type { MarkdownCommand } from '../_lib/markdown-commands';
 import type { PostFormValues, PostStatus, PublishResult, SaveResult, TagOption } from '../_lib/post-form';
+import type { ViewMode } from '@/components/elements/view-mode-switch';
 import type { ManagedImage, UploadImageAction } from '@/utils/images';
 import type { ShareLink, ShareLinkDuration } from '@/utils/post-share';
 import type { PostVersion } from '@/utils/post-versions';
@@ -217,8 +217,9 @@ const MIN_SCHEDULE_DELAY_MS = 60 * 1000;
  * 記事の公開を告知する X（旧Twitter）の投稿画面を開く。
  *
  * @param result - 公開処理の結果
+ * @param twitterUsername - 著者の X のユーザー名（連携していない場合は `null`）
  */
-function openShareWindow(result: Extract<PublishResult, { ok: true }>): void {
+function openShareWindow(result: Extract<PublishResult, { ok: true }>, twitterUsername: string | null): void {
   // &url=だと余計なスペースが入るため、本文に URL を含める
   const url = new URL(
     `/posts/${result.year}/${result.slug}`,
@@ -228,7 +229,7 @@ function openShareWindow(result: Extract<PublishResult, { ok: true }>): void {
     '【記事公開】',
     `「${result.title}」`,
     result.description,
-    'by @chukyo_terminal ※投稿者のユーザー名に置き換えもしくは削除',
+    twitterUsername ? `by @${twitterUsername}` : 'by @chukyo_terminal ※投稿者のユーザー名に置き換えもしくは削除',
     url,
   ].filter(Boolean).join('\n');
   globalThis.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
@@ -274,6 +275,8 @@ type EditorProperties = {
   initialValues: PostFormValues;
   /** 著者の表示名 */
   author: string;
+  /** 著者の X（旧Twitter）のユーザー名（連携していない場合は `null`） */
+  authorTwitterUsername: string | null;
   /** 管理者向けの操作（限定共有・コメント管理など）を表示するかどうか */
   isAdmin: boolean;
   status: PostStatus;
@@ -334,6 +337,7 @@ export default function Editor({
   postId,
   initialValues,
   author,
+  authorTwitterUsername,
   isAdmin,
   status,
   publishedYear,
@@ -633,7 +637,7 @@ export default function Editor({
       }
       setToast({ type: 'success', message: result.isFirstPublication ? '記事を公開しました。' : '更新内容を公開しました。' });
       if (shouldShare) {
-        openShareWindow(result);
+        openShareWindow(result, authorTwitterUsername);
       }
       router.refresh();
     } catch (e) {

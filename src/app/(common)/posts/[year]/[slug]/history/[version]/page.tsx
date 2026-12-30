@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, FileText, GitCompareArrows, History } from '
 
 import BackLink from '@/components/elements/back-link';
 import { FieldDiff, LineChangeStats, TextDiff } from '@/components/elements/text-diff';
+import { getAuthorPath } from '@/utils/author';
 import { formatDateTime } from '@/utils/date';
 import { countLineChanges, diffLines } from '@/utils/diff';
 import { markdownIt } from '@/lib/markdown-it';
@@ -197,7 +198,15 @@ export default async function PostVersionPage({ params, searchParams }: PageProp
           <div className="flex justify-between items-start">
             <h1 className="text-4xl font-bold text-emerald-400">{version.title}</h1>
             <div className="text-sm text-gray-400 ml-4 shrink-0">
-              <p className="mt-0! mb-1!">著者: {post.authorName}</p>
+              <p className="mt-0! mb-1!">
+                著者:{' '}
+                <Link
+                  href={getAuthorPath(post.authorId)}
+                  className="text-emerald-400 hover:text-emerald-300 hover:underline"
+                >
+                  {post.authorName}
+                </Link>
+              </p>
               <p className="my-0!">
                 投稿日: <time dateTime={post.publishedAt.toISOString()}>{formatDateTime(post.publishedAt)}</time>
               </p>

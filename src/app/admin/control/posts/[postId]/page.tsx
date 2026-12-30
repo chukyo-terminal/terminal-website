@@ -79,6 +79,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         authorMemberId: usersTable.memberId,
         authorName: usersTable.name,
         authorDisplayName: usersTable.displayName,
+        authorTwitterUsername: usersTable.twitterUsername,
       })
       .from(postsTable)
       .innerJoin(usersTable, eq(postsTable.authorId, usersTable.id))
@@ -539,6 +540,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         postId={postId}
         initialValues={initialValues}
         author={author}
+        authorTwitterUsername={post.authorTwitterUsername}
         isAdmin={isAdmin}
         status={status}
         publishedYear={firstPublishedAt ? getFiscalYear(firstPublishedAt) : null}

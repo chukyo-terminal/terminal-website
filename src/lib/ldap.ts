@@ -5,8 +5,10 @@ import { readFile } from 'node:fs/promises';
 import { Client } from 'ldapts';
 
 import { normalizeCuId } from '@/utils/cu-id';
+import { findSocialUsername } from '@/utils/social-account';
 
 import type { Entry } from 'ldapts';
+import type { SocialUsernames } from '@/utils/social-account';
 
 
 /**
@@ -38,7 +40,9 @@ const RESPONSE_TIMEOUT = 10_000;
 /**
  * 会員のエントリから読み取る属性。
  */
-const MEMBER_ATTRIBUTES = ['uid', 'cn', 'cn;lang-ja', 'mail', 'schacPersonalUniqueCode', 'cutMembershipStatus'];
+const MEMBER_ATTRIBUTES = [
+  'uid', 'cn', 'cn;lang-ja', 'mail', 'schacPersonalUniqueCode', 'cutMembershipStatus', 'cutExternalAccount',
+];
 
 
 /**
@@ -52,7 +56,7 @@ const ORGANIZATION_ATTRIBUTES = [
 /**
  * LDAP の会員。
  */
-export type LdapMember = {
+export type LdapMember = SocialUsernames & {
   /** 会員ID（`uid`） */
   memberId: string;
   /** CU_ID（学籍番号が登録されていない場合や、形式が正しくない場合は `null`） */
@@ -174,6 +178,7 @@ function toMember(entry: Entry): LdapMember | null {
   const studentId = getValues(entry, 'schacPersonalUniqueCode')
     .find((code) => code.toLowerCase().startsWith(STUDENT_ID_PREFIX.toLowerCase()))
     ?.split(':').at(-1);
+  const externalAccounts = getValues(entry, 'cutExternalAccount');
   return {
     memberId,
     cuId: studentId ? normalizeCuId(studentId) : null,
@@ -181,6 +186,8 @@ function toMember(entry: Entry): LdapMember | null {
     email: getValues(entry, 'mail')
       .find((email) => email.length <= EMAIL_MAX_LENGTH && EMAIL_PATTERN.test(email)) ?? null,
     membershipStatus: getValues(entry, 'cutMembershipStatus').at(0)?.toLowerCase() ?? null,
+    twitterUsername: findSocialUsername(externalAccounts, 'twitter'),
+    githubUsername: findSocialUsername(externalAccounts, 'github'),
   };
 }
 

@@ -21,6 +21,7 @@ export type PublicPost = {
   slug: string;
   /** 公開ページに表示されている版のタイトル */
   title: string;
+  authorId: number;
   authorName: string;
   /** 初めて公開された日時 */
   publishedAt: Date;
@@ -48,6 +49,7 @@ export const findPublicPost = cache(async (year: string, slug: string): Promise<
       id: publishedPostsView.id,
       slug: publishedPostsView.slug,
       title: publishedPostsView.title,
+      authorId: publishedPostsView.authorId,
       authorName: publishedPostsView.authorName,
       authorDisplayName: publishedPostsView.authorDisplayName,
       publishedAt: publishedPostsView.publishedAt,
@@ -67,6 +69,7 @@ export const findPublicPost = cache(async (year: string, slug: string): Promise<
     id: post.id,
     slug: post.slug,
     title: post.title,
+    authorId: post.authorId,
     authorName: post.authorDisplayName || post.authorName,
     publishedAt: post.publishedAt,
     updatedAt: post.updatedAt,
