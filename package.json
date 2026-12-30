@@ -67,7 +67,7 @@
     "eslint-plugin-tsdoc": "^0.5.3",
     "eslint-plugin-unicorn": "^65.0.1",
     "eslint-plugin-unused-imports": "^4.1.4",
-    "globals": "^17.14.0",
+    "globals": "^17.15.1",
     "jiti": "^2.7.0",
     "postcss": "^8.5.35",
     "postcss-load-config": "^6.0.1",
