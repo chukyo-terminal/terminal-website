@@ -29,3 +29,14 @@ export function isNullOrNotEmptyString(value: string | null | undefined): boolea
 export function isNotEmptyString(value: string | null | undefined): boolean {
   return !!trimUnprintableCharacters(value);
 }
+
+
+/**
+ * 検索用に文字列を正規化する関数（全角・半角や大文字・小文字の違いを無視する）。
+ *
+ * @param value - 正規化する文字列
+ * @returns 正規化した文字列
+ */
+export function normalizeForSearch(value: string): string {
+  return value.normalize('NFKC').toLowerCase().trim();
+}

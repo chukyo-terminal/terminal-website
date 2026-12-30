@@ -4,9 +4,10 @@ import { desc, inArray } from 'drizzle-orm';
 import { ArrowRight, Code, FileText } from 'lucide-react';
 
 import JsonLd from '@/components/elements/json-ld';
+import SectionHeading from '@/components/elements/section-heading';
 import { achievementsTable, publishedPostsView } from '@/db/schema';
 import { db } from '@/lib/drizzle';
-import { formatDateString, formatJstDate, getFiscalYear } from '@/utils/date';
+import { formatDate, formatDateString, getFiscalYear } from '@/utils/date';
 import { toBreadcrumbList, SITE_TITLE } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 
@@ -54,7 +55,7 @@ function RelatedPostLink({ post }: { post: RelatedPost }): JSX.Element {
         <span className="block text-xs text-gray-400">
           関連記事
           <span className="mx-1.5" aria-hidden>·</span>
-          <time dateTime={post.publishedAt.toISOString()}>{formatJstDate(post.publishedAt)}</time>
+          <time dateTime={post.publishedAt.toISOString()}>{formatDate(post.publishedAt)}</time>
         </span>
         <span className="block font-bold text-emerald-300 group-hover:underline">{post.title}</span>
         {post.description && (
@@ -121,13 +122,7 @@ export default async function Achievements(): Promise<JSX.Element> {
   return (
     <div className="space-y-8 z-50 pt-20">
       {siteUrl && <JsonLd nodes={[toBreadcrumbList(siteUrl, [{ name: '活動実績', path: '/achievements' }])]} />}
-      <div className="space-y-4">
-        <h2 className="text-4xl font-bold text-emerald-400 flex items-center">
-          <Code className="mr-2 h-8 w-8" />
-          活動実績
-        </h2>
-        <div className="h-1 w-20 bg-emerald-400 rounded"></div>
-      </div>
+      <SectionHeading icon={Code}>活動実績</SectionHeading>
 
       {achievements.length === 0 && (
         <p className="text-gray-400">表示できる活動実績はありません。</p>

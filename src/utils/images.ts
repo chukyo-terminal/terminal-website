@@ -284,3 +284,14 @@ export async function uploadImageFiles<T extends ImageInfo>(
   };
   await Promise.all(Array.from({ length: Math.min(UPLOAD_CONCURRENCY, files.length) }, worker));
 }
+
+
+/**
+ * ドラッグしているものにファイルが含まれるかどうかを判定する。
+ *
+ * @param event - ドラッグのイベント
+ * @returns ファイルが含まれる場合は `true`
+ */
+export function hasFiles(event: { dataTransfer: DataTransfer | null }): boolean {
+  return event.dataTransfer?.types.includes('Files') ?? false;
+}
