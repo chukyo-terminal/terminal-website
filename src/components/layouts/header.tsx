@@ -6,20 +6,42 @@ import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 
-
 import Logo from '@/components/elements/logo';
 
-
-const navItems = [
-  { name: '概要', href: '/#overview' },
-  { name: '活動実績', href: '/achievements' },
-  { name: '投稿', href: '/posts' },
-  { name: 'Q&A', href: '/faq' },
-  { name: 'お問い合わせ', href: '/contact' },
-];
+import type { JSX } from 'react';
 
 
-export default function Header() {
+/**
+ * ナビゲーションの項目。
+ */
+export type NavigationItem = {
+  name: string;
+  href: string;
+  onClick?: () => void;
+};
+
+
+/**
+ * ナビゲーションを横に並べる画面幅ごとのクラス。
+ */
+const BREAKPOINT_CLASS_NAMES = {
+  md: { desktop: 'hidden md:flex', mobile: 'md:hidden' },
+  lg: { desktop: 'hidden lg:flex', mobile: 'lg:hidden' },
+} as const;
+
+
+/**
+ * ナビゲーションを備えたヘッダー。
+ *
+ * @param properties - プロパティ
+ * @returns ヘッダー
+ */
+export default function Header({ items, breakpoint }: {
+  items: readonly NavigationItem[];
+  /** ナビゲーションを横に並べる画面幅（これより狭い場合は、メニューにまとめる） */
+  breakpoint: keyof typeof BREAKPOINT_CLASS_NAMES;
+}): JSX.Element {
+  const classNames = BREAKPOINT_CLASS_NAMES[breakpoint];
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -45,8 +67,8 @@ export default function Header() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex space-x-8">
-            {navItems.map((item, index) => (
+          <nav className={`${classNames.desktop} space-x-8`}>
+            {items.map((item, index) => (
               <motion.div
                 key={item.name}
                 initial={{ opacity: 0, y: -10 }}
@@ -55,6 +77,7 @@ export default function Header() {
               >
                 <Link
                   href={item.href}
+                  onClick={item.onClick}
                   className="text-gray-300 hover:text-emerald-400 transition-colors duration-200 font-medium"
                 >
                   {item.name}
@@ -65,7 +88,7 @@ export default function Header() {
 
           {/* Mobile Menu Button */}
           <button
-            className="md:hidden text-gray-300 hover:text-white mr-4"
+            className={`${classNames.mobile} text-gray-300 hover:text-white mr-4`}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           >
             {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -79,16 +102,16 @@ export default function Header() {
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
-          className="md:hidden bg-gray-800 border-b border-gray-700"
+          className={`${classNames.mobile} bg-gray-800 border-b border-gray-700`}
         >
           <div className="container mx-auto px-4 py-4">
             <nav className="flex flex-col space-y-4">
-              {navItems.map((item) => (
+              {items.map((item) => (
                 <Link
                   key={item.name}
                   href={item.href}
                   className="text-gray-300 hover:text-emerald-400 transition-colors duration-200 py-2 font-medium"
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={item.onClick ?? (() => setMobileMenuOpen(false))}
                 >
                   {item.name}
                 </Link>

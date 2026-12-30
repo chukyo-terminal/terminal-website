@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-
 import { Check, CircleAlert, Copy } from 'lucide-react';
+
+import { useTemporaryState } from '@/utils/use-temporary-state';
 
 import type { JSX } from 'react';
 
@@ -32,15 +32,7 @@ export default function CopyButton({
   isIconOnly?: boolean;
   className: string;
 }): JSX.Element {
-  const [result, setResult] = useState<'copied' | 'failed' | null>(null);
-
-  useEffect(() => {
-    if (!result) {
-      return;
-    }
-    const timer = setTimeout(() => setResult(null), COPY_FEEDBACK_DURATION);
-    return () => clearTimeout(timer);
-  }, [result]);
+  const [result, setResult] = useTemporaryState<'copied' | 'failed'>(COPY_FEEDBACK_DURATION);
 
   const currentLabel = { copied: 'コピーしました', failed: 'コピーできませんでした', none: label }[result ?? 'none'];
   const Icon = result === 'copied' ? Check : (result === 'failed' ? CircleAlert : Copy);

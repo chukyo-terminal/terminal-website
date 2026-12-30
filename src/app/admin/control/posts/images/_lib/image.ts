@@ -1,3 +1,5 @@
+import { normalizeForSearch } from '@/utils/string';
+
 import type { ManagedImage } from '@/utils/images';
 
 export type { ManagedImage } from '@/utils/images';
@@ -71,15 +73,6 @@ export const DEFAULT_IMAGE_FILTERS: ImageListFilters = {
   usage: 'all',
   sort: 'created-desc',
 };
-
-
-/**
- * 検索のために文字列を正規化する（全角・半角や大文字・小文字の違いを無視する）。
- *
- * @param value - 文字列
- * @returns 正規化した文字列
- */
-const normalizeForSearch = (value: string): string => value.normalize('NFKC').toLowerCase().trim();
 
 
 /**

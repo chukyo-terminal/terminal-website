@@ -1,18 +1,21 @@
 'use client';
 
-import Image from 'next/image';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
-import {
-  Check, CircleAlert, ImageIcon, ImagePlus, ImageUp, LoaderCircle, RotateCw, Search, SearchX, X,
-} from 'lucide-react';
-import ReactModal from 'react-modal';
+import { Check, ImageIcon, ImagePlus, ImageUp, SearchX } from 'lucide-react';
 
-import { IMAGE_ACCEPT, MAX_IMAGE_FILE_SIZE, formatFileSize, getImagePath } from '@/utils/images';
+import FullScreenDialog, {
+  DialogHeader, DialogLoadError, DialogLoading,
+} from '@/components/elements/full-screen-dialog';
+import { FilterChips, SearchInput } from '@/components/elements/list-filters';
+import { IMAGE_ACCEPT, MAX_IMAGE_FILE_SIZE, formatFileSize, hasFiles } from '@/utils/images';
+import { normalizeForSearch } from '@/utils/string';
+
+import ImageThumbnail, { CHECKERBOARD_STYLE } from '../../_components/image-thumbnail';
 
 import type { DragEvent, JSX } from 'react';
-import type { ManagedImage } from '@/utils/images';
 import type { ActionResult } from '@/types';
+import type { ManagedImage } from '@/utils/images';
 
 
 /**
@@ -31,25 +34,6 @@ type Scope = typeof SCOPES[number]['value'];
  * 一覧のサムネイルの表示幅（`next/image` の `sizes`）。
  */
 const THUMBNAIL_SIZES = '(min-width: 1280px) 16vw, (min-width: 1024px) 20vw, (min-width: 640px) 25vw, 50vw';
-
-
-/**
- * 透過した画像を見やすくするための、市松模様の背景。
- */
-const CHECKERBOARD_STYLE = {
-  backgroundColor: '#111827',
-  backgroundImage: 'conic-gradient(#1f2937 25%, transparent 0 50%, #1f2937 0 75%, transparent 0)',
-  backgroundSize: '16px 16px',
-};
-
-
-/**
- * 検索のために文字列を正規化する（全角・半角や大文字・小文字の違いを無視する）。
- *
- * @param value - 文字列
- * @returns 正規化した文字列
- */
-const normalizeForSearch = (value: string): string => value.normalize('NFKC').toLowerCase().trim();
 
 
 /**
@@ -73,15 +57,6 @@ function matchesScope(image: ManagedImage, scope: Scope, postId: number): boolea
     }
   }
 }
-
-
-/**
- * ドラッグしているものにファイルが含まれるかどうかを判定する。
- *
- * @param event - ドラッグのイベント
- * @returns ファイルが含まれる場合は `true`
- */
-const hasFiles = (event: DragEvent): boolean => event.dataTransfer.types.includes('Files');
 
 
 type ImagePickerDialogProperties = {
@@ -193,27 +168,9 @@ export default function ImagePickerDialog({
 
   let body: JSX.Element;
   if (loadError) {
-    body = (
-      <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm">
-        <CircleAlert className="h-8 w-8 text-red-400" aria-hidden />
-        <p className="text-red-200">{loadError}</p>
-        <button
-          type="button"
-          onClick={load}
-          className="inline-flex items-center gap-1.5 rounded border border-gray-600 px-3 py-1.5 hover:bg-gray-700"
-        >
-          <RotateCw className="h-4 w-4" aria-hidden />
-          再読み込み
-        </button>
-      </div>
-    );
+    body = <DialogLoadError message={loadError} onReload={load} />;
   } else if (images === null) {
-    body = (
-      <div className="flex flex-1 items-center justify-center gap-2 text-sm text-gray-400" role="status">
-        <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden />
-        画像を読み込み中…
-      </div>
-    );
+    body = <DialogLoading>画像を読み込み中…</DialogLoading>;
   } else if (visibleImages.length === 0) {
     body = (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-gray-400">
@@ -258,16 +215,7 @@ export default function ImagePickerDialog({
                 }
               >
                 <span className="relative block aspect-square w-full overflow-hidden" style={CHECKERBOARD_STYLE}>
-                  <Image
-                    src={getImagePath(image.id)}
-                    alt=""
-                    fill
-                    sizes={THUMBNAIL_SIZES}
-                    // GIF（アニメーションの可能性がある）は最適化できないため、そのまま表示する
-                    unoptimized={image.mimeType === 'image/gif'}
-                    draggable={false}
-                    className="object-cover"
-                  />
+                  <ImageThumbnail image={image} sizes={THUMBNAIL_SIZES} />
                   <span
                     aria-hidden
                     className={
@@ -305,17 +253,7 @@ export default function ImagePickerDialog({
   }
 
   return (
-    <ReactModal
-      isOpen={true}
-      onRequestClose={onRequestClose}
-      contentLabel="画像を挿入"
-      className={
-        'fixed inset-2 flex flex-col overflow-hidden rounded-lg bg-gray-800 shadow-lg outline-none '
-        + 'sm:inset-6 lg:inset-x-16 lg:inset-y-10'
-      }
-      overlayClassName="fixed inset-0 z-[100] bg-[rgba(55,65,81,0.8)]"
-      ariaHideApp={false}
-    >
+    <FullScreenDialog label="画像を挿入" onRequestClose={onRequestClose}>
       <div
         className="relative flex min-h-0 flex-1 flex-col"
         onDragEnter={(event) => {
@@ -337,24 +275,12 @@ export default function ImagePickerDialog({
         }}
         onDrop={handleDrop}
       >
-        {/* ヘッダー */}
-        <div className="flex items-center gap-3 border-b border-gray-700 px-4 py-3">
-          <ImagePlus className="h-5 w-5 shrink-0 text-emerald-400" aria-hidden />
-          <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-bold">画像を挿入</h2>
-            <p className="text-xs text-gray-400">
-              アップロード済みの画像から選ぶか、新しい画像をアップロードしてください。複数選ぶと、選んだ順に挿入されます。
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="閉じる"
-            onClick={onRequestClose}
-            className="rounded p-1 text-gray-400 hover:bg-gray-700 hover:text-white"
-          >
-            <X className="h-5 w-5" aria-hidden />
-          </button>
-        </div>
+        <DialogHeader
+          icon={ImagePlus}
+          title="画像を挿入"
+          description="アップロード済みの画像から選ぶか、新しい画像をアップロードしてください。複数選ぶと、選んだ順に挿入されます。"
+          onClose={onRequestClose}
+        />
 
         {/* アップロード・絞り込み */}
         <div className="flex flex-col gap-3 border-b border-gray-700 px-4 py-3">
@@ -389,43 +315,21 @@ export default function ImagePickerDialog({
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="表示する画像" className="flex flex-wrap gap-1">
-              {SCOPES.map((item) => {
-                const isActive = scope === item.value;
-                return (
-                  <button
-                    key={item.value}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => setScope(item.value)}
-                    className={
-                      'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors '
-                      + (isActive
-                        ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                        : 'border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200')
-                    }
-                  >
-                    {item.label}
-                    {images && <span className="text-xs tabular-nums opacity-80">{scopeCounts[item.value]}</span>}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="relative min-w-48 flex-1">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500"
-                aria-hidden
-              />
-              <input
-                type="search"
+            <FilterChips
+              label="表示する画像"
+              options={SCOPES}
+              value={scope}
+              counts={images && scopeCounts}
+              onChange={setScope}
+            />
+            <div className="min-w-48 flex-1">
+              <SearchInput
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
                 placeholder="ファイル名で検索"
-                aria-label="ファイル名で検索"
-                className={
-                  'w-full rounded border border-gray-600 bg-gray-900 py-1.5 pr-3 pl-9 text-sm text-gray-200 '
-                  + 'placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500'
-                }
+                label="ファイル名で検索"
+                isClearable={false}
+                className="py-1.5!"
+                onChange={setQuery}
               />
             </div>
           </div>
@@ -479,6 +383,6 @@ export default function ImagePickerDialog({
           </div>
         )}
       </div>
-    </ReactModal>
+    </FullScreenDialog>
   );
 }

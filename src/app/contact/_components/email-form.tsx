@@ -8,6 +8,10 @@ import { Code, MailCheck } from 'lucide-react';
 import { CONTACT_EMAIL_MAX_LENGTH, CONTACT_EMAIL_TURNSTILE, CONTACT_SESSION_TTL_HOURS } from '@/utils/contact';
 import { useTurnstile } from '@/utils/use-turnstile';
 
+import ContactHeading from './contact-heading';
+import FormField from './form-field';
+import { CARD_CLASS_NAME, ERROR_CLASS_NAME, INPUT_CLASS_NAME, PRIMARY_BUTTON_CLASS_NAME } from '../_lib/class-names';
+
 import type { JSX } from 'react';
 import type { ActionResult } from '@/types';
 
@@ -35,13 +39,7 @@ export default function ContactEmailForm({ requestContactLink }: Properties): JS
       transition={{ duration: 0.5 }}
       className="max-w-2xl mx-auto space-y-6 md:space-y-8"
     >
-      <div className="space-y-3 md:space-y-4">
-        <h1 className="text-3xl md:text-4xl font-bold text-emerald-400 flex items-center">
-          <Code className="mr-2 h-6 w-6 md:h-8 md:w-8" />
-          お問い合わせフォーム
-        </h1>
-        <div className="h-1 w-16 md:w-20 bg-emerald-400 rounded"></div>
-      </div>
+      <ContactHeading icon={Code}>お問い合わせフォーム</ContactHeading>
 
       {sentTo === null ? (
         <EmailStep requestContactLink={requestContactLink} onSent={setSentTo} />
@@ -72,7 +70,7 @@ function EmailStep({ requestContactLink, onSent }: Properties & { onSent: (email
 
   return (
     <>
-      <div className="bg-gray-800 border border-gray-700 rounded-lg p-4 md:p-6 shadow-lg">
+      <div className={CARD_CLASS_NAME}>
         <form
           onSubmit={async (event) => {
             event.preventDefault();
@@ -98,10 +96,7 @@ function EmailStep({ requestContactLink, onSent }: Properties & { onSent: (email
             ご入力いただいたメールアドレスに、お問い合わせ内容を入力するためのURLをお送りします。
           </p>
 
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-1">
-              メールアドレス <span className="text-red-500">*</span>
-            </label>
+          <FormField label="メールアドレス" htmlFor="email" isRequired>
             <input
               type="email"
               id="email"
@@ -111,10 +106,10 @@ function EmailStep({ requestContactLink, onSent }: Properties & { onSent: (email
               disabled={isSubmitting}
               required
               maxLength={CONTACT_EMAIL_MAX_LENGTH}
-              className="w-full px-3 md:px-4 py-2 bg-gray-700 border border-gray-600 rounded-md text-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-sm md:text-base"
+              className={INPUT_CLASS_NAME}
               placeholder="example@example.com"
             />
-          </div>
+          </FormField>
 
           <div ref={containerRef} className="flex justify-center"></div>
 
@@ -122,17 +117,13 @@ function EmailStep({ requestContactLink, onSent }: Properties & { onSent: (email
             {turnstileStatus === 'error' && 'YOU ARE A ROBOT!'}
           </div>
 
-          {error && (
-            <p role="alert" className="rounded-md border border-red-500/50 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-              {error}
-            </p>
-          )}
+          {error && <p role="alert" className={ERROR_CLASS_NAME}>{error}</p>}
 
           <div className="flex justify-end">
             <button
               type="submit"
               disabled={!canSubmit}
-              className={'px-4 md:px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-md transition-colors duration-200 text-sm md:text-base' + (canSubmit ? '' : ' opacity-50 cursor-not-allowed')}
+              className={PRIMARY_BUTTON_CLASS_NAME}
             >
               {isSubmitting ? '送信中...' : 'URLを受け取る'}
             </button>
@@ -157,7 +148,7 @@ function EmailStep({ requestContactLink, onSent }: Properties & { onSent: (email
  */
 function SentNotice({ email, onBack }: { email: string; onBack: () => void }): JSX.Element {
   return (
-    <div role="status" className="bg-gray-800 border border-gray-700 rounded-lg p-4 md:p-6 shadow-lg space-y-4">
+    <div role="status" className={`${CARD_CLASS_NAME} space-y-4`}>
       <h2 className="text-xl md:text-2xl font-bold text-emerald-400 flex items-center">
         <MailCheck className="mr-2 h-6 w-6" aria-hidden />
         メールを送信しました

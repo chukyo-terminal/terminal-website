@@ -10,6 +10,7 @@ import {
 import { isMailSyncFailing } from './contact/_lib/contact';
 import { ORGANIZATION_ERROR, isAdministrator, requirePermission } from '@/lib/auth';
 import { loadOrganization } from '@/lib/organization';
+import { PRIMARY_BUTTON_CLASS_NAME } from '@/styles/class-names';
 import { selectMailSyncStatus } from '@/utils/contact-mail-sync';
 import { selectActiveReviews } from '@/utils/post-review';
 
@@ -51,13 +52,7 @@ export default async function ControlPage(): Promise<JSX.Element> {
     <div className="mx-auto flex flex-col gap-10 px-4 py-12">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl">サイト管理</h1>
-        <Link
-          href="/admin/control/posts/new"
-          className={
-            'inline-flex items-center gap-2 rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white '
-            + 'hover:bg-emerald-700'
-          }
-        >
+        <Link href="/admin/control/posts/new" className={`${PRIMARY_BUTTON_CLASS_NAME} text-sm`}>
           <Plus className="h-4 w-4" aria-hidden />
           新規投稿
         </Link>

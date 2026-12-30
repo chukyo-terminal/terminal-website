@@ -1,56 +1,30 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 
-import { ArrowLeft, Merge, Pen, Plus, Search, SearchX, Tags, Trash2, TriangleAlert, X } from 'lucide-react';
+import { Merge, Pen, Plus, Tags, Trash2 } from 'lucide-react';
+
+import BackLink from '@/components/elements/back-link';
+import Callout from '@/components/elements/callout';
+import { EmptyState, NoResults } from '@/components/elements/empty-state';
+import FormModal from '@/components/elements/form-modal';
+import IconButton from '@/components/elements/icon-button';
+import { FilterChips, FilterSelect, ResultCount, SearchInput } from '@/components/elements/list-filters';
+import { INPUT_CLASS_NAME, PRIMARY_BUTTON_CLASS_NAME } from '@/styles/class-names';
+import { formatDate, formatDateTime } from '@/utils/date';
+import { useSubmission } from '@/utils/use-submission';
 
 import { TAG_NAME_MAX_LENGTH } from '../../[postId]/_lib/post-form';
 import { suggestTagSlug } from '../../[postId]/_lib/tags';
-import { formatDate, formatDateTime } from '../../_lib/date-format';
 import {
   DEFAULT_TAG_FILTERS, TAG_SORT_ORDERS, TagFormSchema, USAGE_FILTERS, countByUsage, filterAndSortTags,
   findTagConflict,
 } from '../_lib/tag';
-import Modal from '@/components/elements/modal';
 
-import type { FormEvent, JSX } from 'react';
+import type { JSX } from 'react';
 import type { ActionResult } from '@/types';
-import type { ManagedTag, TagFormValues, TagListFilters, TagSortOrder } from '../_lib/tag';
-
-
-/**
- * 主要な操作ボタン（新規タグ）の共通クラス。
- */
-const PRIMARY_BUTTON_CLASS_NAME = 'inline-flex items-center gap-2 rounded bg-emerald-600 px-4 py-2 font-medium '
-  + 'text-white hover:bg-emerald-700';
-
-
-/**
- * モーダル内のボタンの共通クラス。
- */
-const MODAL_BUTTON_CLASS_NAME = 'rounded px-4 py-2 disabled:cursor-not-allowed disabled:opacity-60';
-
-
-/**
- * 入力欄の共通クラス。
- */
-const INPUT_CLASS_NAME = 'w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-gray-100 '
-  + 'placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500';
-
-
-/**
- * 一覧が空のときの表示の共通クラス。
- */
-const EMPTY_STATE_CLASS_NAME = 'flex flex-col items-center rounded-lg border border-dashed border-gray-700 px-6 '
-  + 'text-center';
-
-
-/**
- * 行の操作ボタンの共通クラス。
- */
-const ROW_BUTTON_CLASS_NAME = 'rounded p-1.5 text-gray-400 transition-colors hover:bg-gray-700 '
-  + 'disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
+import type { ManagedTag, TagFormValues, TagListFilters } from '../_lib/tag';
 
 
 /**
@@ -61,63 +35,6 @@ type ModalState =
   | { type: 'edit'; tagId: number }
   | { type: 'delete'; tagId: number }
   | { type: 'merge'; tagId: number };
-
-
-/**
- * モーダルでの送信処理の状態を管理する。
- *
- * @returns 送信中かどうか、エラーメッセージ、送信処理を実行する関数
- */
-function useSubmission(): {
-  isSubmitting: boolean;
-  error: string | null;
-  setError: (error: string | null) => void;
-  submit: (action: () => Promise<string | null>, fallback: string) => Promise<void>;
-} {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  /**
-   * 送信処理を実行する。失敗した場合はエラーメッセージを表示する。
-   *
-   * @param action - 送信処理。失敗した場合はエラーメッセージを返す
-   * @param fallback - 想定外のエラーの場合のメッセージ
-   */
-  async function submit(action: () => Promise<string | null>, fallback: string): Promise<void> {
-    if (isSubmitting) {
-      return;
-    }
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      const message = await action();
-      if (message) {
-        setError(message);
-      }
-    } catch (e) {
-      console.error(fallback, e);
-      setError(fallback);
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  return { isSubmitting, error, setError, submit };
-}
-
-
-/**
- * モーダル内のエラーメッセージ。
- *
- * @param properties - プロパティ
- * @returns エラーメッセージの要素
- */
-function ErrorMessage({ message }: { message: string | null }): JSX.Element | null {
-  if (!message) {
-    return null;
-  }
-  return <p role="alert" className="text-sm text-red-400">{message}</p>;
-}
 
 
 /**
@@ -146,9 +63,6 @@ function TagLabel({ name }: { name: string }): JSX.Element {
  * @returns モーダルの要素
  */
 function TagFormModal({
-  title,
-  submitLabel,
-  submitClassName,
   initialValues,
   originalSlug,
   tags,
@@ -156,9 +70,6 @@ function TagFormModal({
   onSubmit,
   onClose,
 }: {
-  title: string;
-  submitLabel: string;
-  submitClassName: string;
   initialValues: { name: string; slug: string };
   /** 編集前のスラッグ（作成時は `undefined`）。作成時は、スラッグをタグ名に合わせて自動で入力する */
   originalSlug?: string;
@@ -175,8 +86,7 @@ function TagFormModal({
   const isCreating = originalSlug === undefined;
   const isSlugChanged = !isCreating && values.slug.trim() !== originalSlug;
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
-    event.preventDefault();
+  const handleSubmit = async (): Promise<void> => {
     const parsed = TagFormSchema.safeParse(values);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? '入力内容が正しくありません。');
@@ -191,98 +101,73 @@ function TagFormModal({
   };
 
   return (
-    <Modal
-      isOpen={true}
-      onRequestClose={() => {
-        if (!isSubmitting) {
-          onClose();
-        }
-      }}
-      contentLabel={title}
+    <FormModal
+      title={isCreating ? 'タグの作成' : 'タグの編集'}
+      submitLabel={isCreating ? '作成' : '保存'}
+      tone={isCreating ? 'create' : 'save'}
+      isSubmitting={isSubmitting}
+      error={error}
+      onSubmit={handleSubmit}
+      onClose={onClose}
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium">タグ名</span>
-          <input
-            type="text"
-            name="name"
-            value={values.name}
-            maxLength={TAG_NAME_MAX_LENGTH}
-            placeholder="例: プログラミング"
-            autoFocus
-            required
-            onChange={(event) => {
-              const name = event.target.value;
-              // 作成時、スラッグを手動で変更していない場合は、タグ名に合わせて更新する
-              setValues((previous) => ({
-                name,
-                slug: isCreating && previous.slug === suggestTagSlug(previous.name)
-                  ? suggestTagSlug(name)
-                  : previous.slug,
-              }));
-              setError(null);
-            }}
-            className={INPUT_CLASS_NAME}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium">スラッグ</span>
-          <input
-            type="text"
-            name="slug"
-            value={values.slug}
-            placeholder="例: programming"
-            spellCheck={false}
-            autoCapitalize="none"
-            autoComplete="off"
-            required
-            onChange={(event) => {
-              const slug = event.target.value.toLowerCase().replaceAll(/[\s_]+/g, '-');
-              setValues((previous) => ({ ...previous, slug }));
-              setError(null);
-            }}
-            className={`${INPUT_CLASS_NAME} font-mono`}
-          />
-          <span className="text-xs text-gray-400">
-            半角英小文字・数字・ハイフン。タグで絞り込んだ投稿一覧の URL（
-            <span className="font-mono">/posts?tags={values.slug.trim() || '…'}</span>
-            ）に使われます。
-          </span>
-        </label>
-        {isSlugChanged && (
-          <p
-            className={
-              'flex gap-2 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200'
-            }
-          >
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            <span>
-              スラッグを変更すると、これまでの URL（
-              <span className="font-mono">/posts?tags={originalSlug}</span>
-              ）ではこのタグで絞り込めなくなります。
-            </span>
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-medium">タグ名</span>
+        <input
+          type="text"
+          name="name"
+          value={values.name}
+          maxLength={TAG_NAME_MAX_LENGTH}
+          placeholder="例: プログラミング"
+          autoFocus
+          required
+          onChange={(event) => {
+            const name = event.target.value;
+            // 作成時、スラッグを手動で変更していない場合は、タグ名に合わせて更新する
+            setValues((previous) => ({
+              name,
+              slug: isCreating && previous.slug === suggestTagSlug(previous.name)
+                ? suggestTagSlug(name)
+                : previous.slug,
+            }));
+            setError(null);
+          }}
+          className={INPUT_CLASS_NAME}
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-medium">スラッグ</span>
+        <input
+          type="text"
+          name="slug"
+          value={values.slug}
+          placeholder="例: programming"
+          spellCheck={false}
+          autoCapitalize="none"
+          autoComplete="off"
+          required
+          onChange={(event) => {
+            const slug = event.target.value.toLowerCase().replaceAll(/[\s_]+/g, '-');
+            setValues((previous) => ({ ...previous, slug }));
+            setError(null);
+          }}
+          className={`${INPUT_CLASS_NAME} font-mono`}
+        />
+        <span className="text-xs text-gray-400">
+          半角英小文字・数字・ハイフン。タグで絞り込んだ投稿一覧の URL（
+          <span className="font-mono">/posts?tags={values.slug.trim() || '…'}</span>
+          ）に使われます。
+        </span>
+      </label>
+      {isSlugChanged && (
+        <Callout tone="warning" size="xs">
+          <p>
+            スラッグを変更すると、これまでの URL（
+            <span className="font-mono">/posts?tags={originalSlug}</span>
+            ）ではこのタグで絞り込めなくなります。
           </p>
-        )}
-        <ErrorMessage message={error} />
-        <div className="mt-2 flex justify-end gap-2">
-          <button
-            type="button"
-            className={`${MODAL_BUTTON_CLASS_NAME} bg-gray-600 hover:bg-gray-500`}
-            disabled={isSubmitting}
-            onClick={onClose}
-          >
-            キャンセル
-          </button>
-          <button
-            type="submit"
-            className={`${MODAL_BUTTON_CLASS_NAME} text-white ${submitClassName}`}
-            disabled={isSubmitting}
-          >
-            {submitLabel}
-          </button>
-        </div>
-      </form>
-    </Modal>
+        </Callout>
+      )}
+    </FormModal>
   );
 }
 
@@ -311,70 +196,41 @@ function DeleteTagModal({
   const { isSubmitting, error, submit } = useSubmission();
 
   return (
-    <Modal
-      isOpen={true}
-      onRequestClose={() => {
-        if (!isSubmitting) {
-          onClose();
-        }
-      }}
-      contentLabel="タグの削除"
+    <FormModal
+      title="タグの削除"
+      submitLabel="削除"
+      tone="danger"
+      isSubmitting={isSubmitting}
+      error={error}
+      onSubmit={() => submit(onSubmit, 'タグの削除に失敗しました。')}
+      onClose={onClose}
     >
-      <form
-        onSubmit={async (event) => {
-          event.preventDefault();
-          await submit(onSubmit, 'タグの削除に失敗しました。');
-        }}
-        className="flex flex-col gap-4"
-      >
-        <p className="flex flex-wrap items-center gap-1">
-          <TagLabel name={tag.name} />
-          <span>を削除します。</span>
-        </p>
-        {tag.postCount > 0 ? (
-          <div className="flex gap-2 rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            <div className="space-y-1">
-              <p>このタグは{tag.postCount}件の記事に設定されています。削除すると、これらの記事からタグが外れます。</p>
-              {canMerge && (
-                <p className="text-red-200/80">
-                  同じ意味のタグがある場合は、
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={onMergeInstead}
-                    className="text-emerald-300 underline hover:text-emerald-200"
-                  >
-                    統合
-                  </button>
-                  すると記事のタグを付け替えられます。
-                </p>
-              )}
-            </div>
-          </div>
-        ) : (
-          <p className="text-sm text-gray-400">このタグはどの記事にも設定されていません。</p>
-        )}
-        <ErrorMessage message={error} />
-        <div className="mt-2 flex justify-end gap-2">
-          <button
-            type="button"
-            className={`${MODAL_BUTTON_CLASS_NAME} bg-gray-600 hover:bg-gray-500`}
-            disabled={isSubmitting}
-            onClick={onClose}
-          >
-            キャンセル
-          </button>
-          <button
-            type="submit"
-            className={`${MODAL_BUTTON_CLASS_NAME} bg-red-600 text-white hover:bg-red-700`}
-            disabled={isSubmitting}
-          >
-            削除
-          </button>
-        </div>
-      </form>
-    </Modal>
+      <p className="flex flex-wrap items-center gap-1">
+        <TagLabel name={tag.name} />
+        <span>を削除します。</span>
+      </p>
+      {tag.postCount > 0 ? (
+        <Callout tone="danger">
+          <p>このタグは{tag.postCount}件の記事に設定されています。削除すると、これらの記事からタグが外れます。</p>
+          {canMerge && (
+            <p className="text-red-200/80">
+              同じ意味のタグがある場合は、
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={onMergeInstead}
+                className="text-emerald-300 underline hover:text-emerald-200"
+              >
+                統合
+              </button>
+              すると記事のタグを付け替えられます。
+            </p>
+          )}
+        </Callout>
+      ) : (
+        <p className="text-sm text-gray-400">このタグはどの記事にも設定されていません。</p>
+      )}
+    </FormModal>
   );
 }
 
@@ -407,88 +263,60 @@ function MergeTagModal({
   );
   const target = candidates.find((tag) => String(tag.id) === targetId);
 
+  const handleSubmit = async (): Promise<void> => {
+    if (!target) {
+      setError('統合先のタグを選択してください。');
+      return;
+    }
+    await submit(() => onSubmit(target.id), 'タグの統合に失敗しました。');
+  };
+
   return (
-    <Modal
-      isOpen={true}
-      onRequestClose={() => {
-        if (!isSubmitting) {
-          onClose();
-        }
-      }}
-      contentLabel="タグの統合"
+    <FormModal
+      title="タグの統合"
+      submitLabel="統合"
+      tone="create"
+      isSubmitting={isSubmitting}
+      error={error}
+      onSubmit={handleSubmit}
+      onClose={onClose}
     >
-      <form
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (!target) {
-            setError('統合先のタグを選択してください。');
-            return;
-          }
-          await submit(() => onSubmit(target.id), 'タグの統合に失敗しました。');
-        }}
-        className="flex flex-col gap-4"
-        noValidate
-      >
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium">統合元</span>
-          <p className="flex flex-wrap items-center gap-2">
-            <TagLabel name={source.name} />
-            <span className="text-sm text-gray-400">{source.postCount}件の記事</span>
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium">統合元</span>
+        <p className="flex flex-wrap items-center gap-2">
+          <TagLabel name={source.name} />
+          <span className="text-sm text-gray-400">{source.postCount}件の記事</span>
+        </p>
+      </div>
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-medium">統合先</span>
+        <select
+          value={targetId}
+          autoFocus
+          required
+          onChange={(event) => {
+            setTargetId(event.target.value);
+            setError(null);
+          }}
+          className={INPUT_CLASS_NAME}
+        >
+          <option value="">タグを選択</option>
+          {candidates.map((tag) => (
+            <option key={tag.id} value={String(tag.id)}>#{tag.name}（{tag.postCount}件）</option>
+          ))}
+        </select>
+      </label>
+      {target && (
+        <Callout tone="warning">
+          <p>
+            {source.postCount > 0
+              ? `「#${source.name}」が設定されている${source.postCount}件の記事に「#${target.name}」を設定し、`
+              : ''}
+            「#{source.name}」を削除します。この操作は元に戻せません。
           </p>
-        </div>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium">統合先</span>
-          <select
-            value={targetId}
-            autoFocus
-            required
-            onChange={(event) => {
-              setTargetId(event.target.value);
-              setError(null);
-            }}
-            className={INPUT_CLASS_NAME}
-          >
-            <option value="">タグを選択</option>
-            {candidates.map((tag) => (
-              <option key={tag.id} value={String(tag.id)}>#{tag.name}（{tag.postCount}件）</option>
-            ))}
-          </select>
-        </label>
-        {target && (
-          <div
-            className={
-              'flex gap-2 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200'
-            }
-          >
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            <p>
-              {source.postCount > 0
-                ? `「#${source.name}」が設定されている${source.postCount}件の記事に「#${target.name}」を設定し、`
-                : ''}
-              「#{source.name}」を削除します。この操作は元に戻せません。
-            </p>
-          </div>
-        )}
-        <ErrorMessage message={error} />
-        <div className="mt-2 flex justify-end gap-2">
-          <button
-            type="button"
-            className={`${MODAL_BUTTON_CLASS_NAME} bg-gray-600 hover:bg-gray-500`}
-            disabled={isSubmitting}
-            onClick={onClose}
-          >
-            キャンセル
-          </button>
-          <button
-            type="submit"
-            className={`${MODAL_BUTTON_CLASS_NAME} bg-emerald-600 text-white hover:bg-emerald-700`}
-            disabled={isSubmitting}
-          >
-            統合
-          </button>
-        </div>
-      </form>
-    </Modal>
+        </Callout>
+      )}
+    </FormModal>
   );
 }
 
@@ -515,7 +343,6 @@ export default function TagManager({
   onDelete,
   onMerge,
 }: TagManagerProperties): JSX.Element {
-  const searchInputReference = useRef<HTMLInputElement>(null);
   const [tags, setTags] = useState<ManagedTag[]>(initialTags);
   const [filters, setFilters] = useState<TagListFilters>(DEFAULT_TAG_FILTERS);
   const [modal, setModal] = useState<ModalState | null>(null);
@@ -560,9 +387,6 @@ export default function TagManager({
     <div className="mx-auto flex flex-col gap-6 px-4 py-12">
       {modal?.type === 'create' && (
         <TagFormModal
-          title="タグの作成"
-          submitLabel="作成"
-          submitClassName="bg-emerald-600 hover:bg-emerald-700"
           initialValues={{ name: '', slug: '' }}
           tags={tags}
           onSubmit={async (values) => {
@@ -580,9 +404,6 @@ export default function TagManager({
 
       {modal?.type === 'edit' && modalTarget && (
         <TagFormModal
-          title="タグの編集"
-          submitLabel="保存"
-          submitClassName="bg-blue-600 hover:bg-blue-700"
           initialValues={{ name: modalTarget.name, slug: modalTarget.slug }}
           originalSlug={modalTarget.slug}
           tags={tags}
@@ -644,13 +465,7 @@ export default function TagManager({
       {/* ヘッダー */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Link
-            href="/admin/control/posts"
-            className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-emerald-400"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            投稿一覧
-          </Link>
+          <BackLink href="/admin/control/posts">投稿一覧</BackLink>
           <h1 className="mt-2 text-2xl">タグ管理</h1>
           <p className="mt-1 text-sm text-gray-400">
             全{tags.length}件のタグ
@@ -668,12 +483,11 @@ export default function TagManager({
 
       {tags.length === 0 ? (
         // タグが1件もない場合
-        <div className={`${EMPTY_STATE_CLASS_NAME} gap-4 py-16`}>
-          <Tags className="h-10 w-10 text-gray-600" aria-hidden />
-          <div className="space-y-1">
-            <p className="font-medium text-gray-200">まだタグがありません</p>
-            <p className="text-sm text-gray-400">タグは、ここで作成するほか、記事の編集画面でも作成できます。</p>
-          </div>
+        <EmptyState
+          icon={Tags}
+          title="まだタグがありません"
+          description="タグは、ここで作成するほか、記事の編集画面でも作成できます。"
+        >
           <button
             type="button"
             onClick={() => setModal({ type: 'create' })}
@@ -682,114 +496,40 @@ export default function TagManager({
             <Plus className="h-4 w-4" aria-hidden />
             新規タグ
           </button>
-        </div>
+        </EmptyState>
       ) : (
         <>
           {/* 使用状況による絞り込み */}
-          <div role="group" aria-label="使用状況で絞り込む" className="flex flex-wrap gap-1">
-            {USAGE_FILTERS.map((filter) => {
-              const isSelected = filters.usage === filter.value;
-              return (
-                <button
-                  key={filter.value}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => updateFilters({ usage: filter.value })}
-                  className={
-                    'inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors '
-                    + (isSelected
-                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                      : 'border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200')
-                  }
-                >
-                  {filter.label}
-                  <span
-                    className={
-                      'rounded-full px-1.5 text-xs tabular-nums '
-                      + (isSelected ? 'bg-emerald-500/25 text-emerald-100' : 'bg-gray-800 text-gray-400')
-                    }
-                  >
-                    {usageCounts[filter.value]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <FilterChips
+            label="使用状況で絞り込む"
+            options={USAGE_FILTERS}
+            value={filters.usage}
+            counts={usageCounts}
+            onChange={(usage) => updateFilters({ usage })}
+          />
 
           {/* キーワード・並び順 */}
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500"
-                aria-hidden
-              />
-              <input
-                ref={searchInputReference}
-                type="search"
-                value={filters.query}
-                onChange={(event) => updateFilters({ query: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && filters.query !== '') {
-                    event.preventDefault();
-                    updateFilters({ query: '' });
-                  }
-                }}
-                placeholder="タグ名・スラッグで検索"
-                aria-label="キーワードで検索"
-                className={
-                  'w-full rounded border border-gray-600 bg-gray-900 py-2 pr-10 pl-9 text-sm text-gray-200 '
-                  + 'placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 '
-                  + '[&::-webkit-search-cancel-button]:hidden'
-                }
-              />
-              {filters.query !== '' && (
-                <button
-                  type="button"
-                  aria-label="キーワードを消去"
-                  onClick={() => {
-                    updateFilters({ query: '' });
-                    searchInputReference.current?.focus();
-                  }}
-                  className={
-                    'absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-700 '
-                    + 'hover:text-white'
-                  }
-                >
-                  <X className="h-4 w-4" aria-hidden />
-                </button>
-              )}
-            </div>
-            <select
-              aria-label="並び順"
+            <SearchInput
+              value={filters.query}
+              placeholder="タグ名・スラッグで検索"
+              onChange={(query) => updateFilters({ query })}
+            />
+            <FilterSelect
+              label="並び順"
+              options={TAG_SORT_ORDERS}
               value={filters.sort}
-              onChange={(event) => updateFilters({ sort: event.target.value as TagSortOrder })}
-              className={
-                'w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-gray-200 '
-                + 'focus:outline-none focus:ring-2 focus:ring-emerald-500'
-              }
-            >
-              {TAG_SORT_ORDERS.map((order) => (
-                <option key={order.value} value={order.value}>{order.label}</option>
-              ))}
-            </select>
+              onChange={(sort) => updateFilters({ sort })}
+            />
           </div>
 
           {/* 件数 */}
-          <div className="flex flex-wrap items-center gap-3 text-sm text-gray-400" aria-live="polite">
-            <span>
-              {isFiltered ? `${tags.length}件中 ${visibleTags.length}件を表示` : `${visibleTags.length}件`}
-            </span>
-            {isFiltered && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-                条件をクリア
-              </button>
-            )}
-          </div>
+          <ResultCount
+            total={tags.length}
+            visible={visibleTags.length}
+            isFiltered={isFiltered}
+            onClear={clearFilters}
+          />
 
           {visibleTags.length > 0 ? (
             // NOTE: スクリーンリーダー用の要素（sr-only）がはみ出さないよう、スクロール領域を基準に配置させる
@@ -847,34 +587,26 @@ export default function TagManager({
                       </td>
                       <td className="px-1 py-1 sm:px-2">
                         <div className="flex justify-end sm:gap-0.5">
-                          <button
-                            type="button"
-                            aria-label={`タグ「${tag.name}」を編集`}
+                          <IconButton
+                            icon={Pen}
+                            label={`タグ「${tag.name}」を編集`}
                             title="編集"
                             onClick={() => setModal({ type: 'edit', tagId: tag.id })}
-                            className={`${ROW_BUTTON_CLASS_NAME} hover:text-white`}
-                          >
-                            <Pen className="h-4 w-4" aria-hidden />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`タグ「${tag.name}」を別のタグに統合`}
+                          />
+                          <IconButton
+                            icon={Merge}
+                            label={`タグ「${tag.name}」を別のタグに統合`}
                             title={tags.length > 1 ? '別のタグに統合' : '統合先のタグがありません'}
                             disabled={tags.length <= 1}
                             onClick={() => setModal({ type: 'merge', tagId: tag.id })}
-                            className={`${ROW_BUTTON_CLASS_NAME} hover:text-white`}
-                          >
-                            <Merge className="h-4 w-4" aria-hidden />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`タグ「${tag.name}」を削除`}
+                          />
+                          <IconButton
+                            icon={Trash2}
+                            label={`タグ「${tag.name}」を削除`}
                             title="削除"
+                            isDanger
                             onClick={() => setModal({ type: 'delete', tagId: tag.id })}
-                            className={`${ROW_BUTTON_CLASS_NAME} hover:text-red-400`}
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden />
-                          </button>
+                          />
                         </div>
                       </td>
                     </tr>
@@ -884,17 +616,7 @@ export default function TagManager({
             </div>
           ) : (
             // 条件に一致するタグがない場合
-            <div className={`${EMPTY_STATE_CLASS_NAME} gap-3 py-12`}>
-              <SearchX className="h-8 w-8 text-gray-600" aria-hidden />
-              <p className="text-gray-300">条件に一致するタグはありません</p>
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="text-sm text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                条件をクリア
-              </button>
-            </div>
+            <NoResults itemName="タグ" onClear={clearFilters} />
           )}
         </>
       )}

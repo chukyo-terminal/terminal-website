@@ -1,11 +1,11 @@
 import Link from 'next/link';
 
-import { ReviewProgress, ReviewStatusBadge } from './_components/review-status';
 import { ORGANIZATION_ERROR, requirePermission } from '@/lib/auth';
 import { loadOrganization } from '@/lib/organization';
+import { formatDateTime } from '@/utils/date';
 import { selectActiveReviews } from '@/utils/post-review';
 
-import { formatDateTime } from '../posts/_lib/date-format';
+import { ReviewProgress, ReviewStatusBadge } from './_components/review-status';
 
 import type { JSX } from 'react';
 import type { ReviewListItem } from '@/utils/post-review';

@@ -6,7 +6,8 @@ import {
   CornerDownRight, LoaderCircle, MessageSquare, Reply, Send, ShieldCheck, ThumbsDown, ThumbsUp,
 } from 'lucide-react';
 
-import { formatDateTime } from '@/app/admin/control/posts/_lib/date-format';
+import { INPUT_CLASS_NAME, PRIMARY_BUTTON_CLASS_NAME } from '@/styles/class-names';
+import { formatDateTime } from '@/utils/date';
 import {
   ANONYMOUS_COMMENT_AUTHOR_NAME, COMMENT_AUTHOR_EMAIL_MAX_LENGTH, COMMENT_AUTHOR_NAME_MAX_LENGTH, COMMENT_MAX_LENGTH,
   CommentFormSchema, POST_FEEDBACK_TURNSTILE_ACTION, countPublicComments, getCommentAuthorName,
@@ -16,7 +17,7 @@ import { useTurnstile } from '@/utils/use-turnstile';
 
 import type { FormEvent, JSX, ReactNode, RefObject } from 'react';
 import type {
-  CommentFormValues, CommentPostResult, PublicComment, PublicCommentAuthor, PublicReply, RatingState, RatingSummary,
+  CommentFormValues, CommentPostResult, PublicComment, PublicReply, RatingState, RatingSummary,
   RatingValue,
 } from '@/utils/post-feedback';
 import type { TurnstileStatus } from '@/utils/use-turnstile';
@@ -33,13 +34,6 @@ const AUTHOR_NAME_STORAGE_KEY = 'post-comment-author-name';
  * コメント投稿者のメールアドレスを保存する localStorage のキー。
  */
 const AUTHOR_EMAIL_STORAGE_KEY = 'post-comment-author-email';
-
-
-/**
- * 入力欄の共通クラス。
- */
-const INPUT_CLASS_NAME = 'w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-gray-100 '
-  + 'placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60';
 
 
 /**
@@ -259,27 +253,6 @@ function storeAuthor(authorName: string | null, authorEmail: string): void {
 
 
 /**
- * コメントの投稿者の名前とバッジ。
- *
- * @param properties - プロパティ
- * @returns 投稿者の要素
- */
-function CommentAuthorLabel({ author }: { author: PublicCommentAuthor }): JSX.Element {
-  if (author.type === 'visitor') {
-    return <span className="font-medium break-all text-gray-100">{getCommentAuthorName(author)}</span>;
-  }
-  return (
-    <>
-      <span className="font-medium break-all text-emerald-200">{author.name}</span>
-      <span className="rounded border border-emerald-500/50 px-1.5 text-xs text-emerald-300">
-        {author.isPostAuthor ? '著者' : '運営'}
-      </span>
-    </>
-  );
-}
-
-
-/**
  * コメント（スレッドの起点のコメントと返信）の1件分。
  *
  * @param properties - プロパティ
@@ -306,7 +279,16 @@ function CommentEntry({
   return (
     <article id={`comment-${comment.id}`} className="flex scroll-mt-24 flex-col gap-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <CommentAuthorLabel author={comment.author} />
+        {comment.author.type === 'visitor' ? (
+          <span className="font-medium break-all text-gray-100">{getCommentAuthorName(comment.author)}</span>
+        ) : (
+          <>
+            <span className="font-medium break-all text-emerald-200">{comment.author.name}</span>
+            <span className="rounded border border-emerald-500/50 px-1.5 text-xs text-emerald-300">
+              {comment.author.isPostAuthor ? '著者' : '運営'}
+            </span>
+          </>
+        )}
         <time dateTime={comment.createdAt.toISOString()} className="text-xs text-gray-500">
           {formatDateTime(comment.createdAt)}
         </time>
@@ -497,7 +479,7 @@ function CommentForm({
             placeholder={ANONYMOUS_COMMENT_AUTHOR_NAME}
             autoComplete="nickname"
             disabled={isDisabled}
-            className={INPUT_CLASS_NAME}
+            className={`${INPUT_CLASS_NAME} disabled:opacity-60`}
           />
         </div>
         <div className="flex flex-col gap-1">
@@ -515,7 +497,7 @@ function CommentForm({
             autoComplete="email"
             required
             disabled={isDisabled}
-            className={INPUT_CLASS_NAME}
+            className={`${INPUT_CLASS_NAME} disabled:opacity-60`}
           />
         </div>
       </div>
@@ -545,7 +527,7 @@ function CommentForm({
           disabled={isDisabled}
           // 返信フォームを開いたらすぐに入力できるようにする
           autoFocus={isReply}
-          className={`${INPUT_CLASS_NAME} resize-y`}
+          className={`${INPUT_CLASS_NAME} resize-y disabled:opacity-60`}
         />
         <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-gray-500">
           <p id={`${formId}-note`} className="my-0!">
@@ -575,10 +557,7 @@ function CommentForm({
         <button
           type="submit"
           disabled={isDisabled || values.content.trim() === '' || values.authorEmail.trim() === ''}
-          className={
-            'inline-flex items-center gap-2 rounded bg-emerald-600 px-4 py-2 font-medium text-white '
-            + 'hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-emerald-600'
-          }
+          className={PRIMARY_BUTTON_CLASS_NAME}
         >
           {isSubmitting
             ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />

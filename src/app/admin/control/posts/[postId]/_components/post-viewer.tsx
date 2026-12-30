@@ -1,11 +1,10 @@
 import Link from 'next/link';
 
-import { ArrowLeft } from 'lucide-react';
-
-import { ReviewStatusBadge } from '../../../reviews/_components/review-status';
-import { PostStatusBadge, PrivateBadge, ScheduledBadge } from '../../_components/post-status-badge';
+import BackLink from '@/components/elements/back-link';
 
 import MarkdownPreview from './markdown-preview';
+import { ReviewStatusBadge } from '../../../reviews/_components/review-status';
+import { PostStatusBadge, PrivateBadge, ScheduledBadge } from '../../_components/post-status-badge';
 
 import type { JSX } from 'react';
 import type { ReviewSummary } from '@/utils/review';
@@ -38,13 +37,7 @@ export default function PostViewer({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Link
-          href="/admin/control/posts"
-          className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-emerald-400"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          投稿一覧
-        </Link>
+        <BackLink href="/admin/control/posts">投稿一覧</BackLink>
         <PostStatusBadge status={status} />
         {values.isPrivate && <PrivateBadge />}
         {scheduledPublishAt && <ScheduledBadge scheduledAt={scheduledPublishAt} />}

@@ -1,7 +1,9 @@
-import { ReviewProgress } from '../reviews/_components/review-status';
-import ContactStatusBadge from '../contact/_components/contact-status-badge';
-import { formatDateTime, formatRelativeTime } from '../posts/_lib/date-format';
+import RelativeTime from '@/components/elements/relative-time';
+import { formatDateTime } from '@/utils/date';
+
 import { Item, ItemList } from './item-list';
+import ContactStatusBadge from '../contact/_components/contact-status-badge';
+import { ReviewProgress } from '../reviews/_components/review-status';
 
 import type { JSX } from 'react';
 import type { ReviewListItem } from '@/utils/post-review';
@@ -31,22 +33,6 @@ export type AttentionItems = {
 
 
 /**
- * 基準日時からの経過時間。
- *
- * @param properties - プロパティ
- * @returns 経過時間
- */
-function RelativeTime({ label, date, now }: { label: string; date: Date; now: Date }): JSX.Element {
-  return (
-    <span>
-      {label}{' '}
-      <time dateTime={date.toISOString()} title={formatDateTime(date)}>{formatRelativeTime(date, now)}</time>
-    </span>
-  );
-}
-
-
-/**
  * 対応が必要なものを、種類ごとにまとめた一覧。1件もない種類は表示しない。
  *
  * @param properties - プロパティ
@@ -65,7 +51,7 @@ export default function AttentionSection({ items, isComplete, now }: {
       items: items.reviews.map((review) => (
         <Item key={review.id} href={`/admin/control/reviews/${review.id}`} title={review.postTitle}>
           <span>{review.authorName}</span>
-          <RelativeTime label="依頼" date={review.requestedAt} now={now} />
+          <span>依頼 <RelativeTime date={review.requestedAt} now={now} /></span>
           <ReviewProgress route={review.route} stage={review.stage} status={review.status} />
         </Item>
       )),
@@ -86,7 +72,7 @@ export default function AttentionSection({ items, isComplete, now }: {
       title: '公開できる記事',
       items: items.approvedPosts.map(({ id, title, updatedAt }) => (
         <Item key={id} href={`/admin/control/posts/${id}`} title={title}>
-          <RelativeTime label="更新" date={updatedAt} now={now} />
+          <span>更新 <RelativeTime date={updatedAt} now={now} /></span>
         </Item>
       )),
     },
@@ -112,7 +98,7 @@ export default function AttentionSection({ items, isComplete, now }: {
           badges={<ContactStatusBadge status={contact.status} needsReply={false} />}
         >
           <span>{contact.name}</span>
-          <RelativeTime label="受信" date={contact.lastActivityAt} now={now} />
+          <span>受信 <RelativeTime date={contact.lastActivityAt} now={now} /></span>
           <span>{contact.assignee ? `担当: ${contact.assignee.name}` : '担当者なし'}</span>
         </Item>
       )),

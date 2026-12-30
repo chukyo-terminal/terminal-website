@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef
 import DOMPurify from 'dompurify';
 
 import { previewMarkdownIt } from '@/lib/markdown-it';
+import { formatDateTime } from '@/utils/date';
 import '@/styles/markdown.css';
 
 import { interpolateScrollTop } from '../_lib/scroll-sync';
@@ -101,22 +102,6 @@ type AnchorCache = {
   lineCount: number;
   anchors: SourceLineAnchor[];
 };
-
-
-/**
- * 日時をフォーマットする。
- *
- * @param date - フォーマットする日時
- * @returns フォーマット済みの日時文字列
- */
-const formatDate = (date: Date): string => new Intl.DateTimeFormat('ja-JP', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'Asia/Tokyo',
-}).format(date);
 
 
 /**
@@ -296,7 +281,7 @@ export default function MarkdownPreview({
           <div className="shrink-0 text-sm text-gray-400 sm:ml-4">
             <p className="mb-1">著者: {author}</p>
             <p>
-              投稿日: {publishedAt ? <time dateTime={publishedAt.toISOString()}>{formatDate(publishedAt)}</time> : '未公開'}
+              投稿日: {publishedAt ? <time dateTime={publishedAt.toISOString()}>{formatDateTime(publishedAt)}</time> : '未公開'}
             </p>
           </div>
         </header>

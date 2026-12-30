@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { normalizeForSearch } from '../../posts/[postId]/_lib/tags';
+import { normalizeForSearch } from '@/utils/string';
 
 import type { PostStatus } from '../../posts/_lib/post-status';
 

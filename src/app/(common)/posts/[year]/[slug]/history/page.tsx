@@ -1,14 +1,16 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { ArrowLeft, GitCompareArrows } from 'lucide-react';
+import { GitCompareArrows } from 'lucide-react';
 
+import BackLink from '@/components/elements/back-link';
 import { LineChangeStats } from '@/components/elements/text-diff';
+import { formatDateTime } from '@/utils/date';
 import { countLineChanges, diffLines } from '@/utils/diff';
 import { getVersionLabel } from '@/utils/post-versions';
 import { SITE_TITLE } from '@/utils/json-ld';
 
-import { findPublicPost, findPublicVersions, formatPublicDateTime } from '../_lib/public-post';
+import { findPublicPost, findPublicVersions } from '../_lib/public-post';
 
 import type { JSX } from 'react';
 import type { Metadata } from 'next';
@@ -61,13 +63,7 @@ export default async function PostHistory({ params }: PageProperties): Promise<J
   return (
     <div className="space-y-8 pt-20">
       <div className="space-y-3">
-        <Link
-          href={postPath}
-          className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-emerald-400"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          記事に戻る
-        </Link>
+        <BackLink href={postPath}>記事に戻る</BackLink>
         <h1 className="text-3xl font-bold text-emerald-400">編集履歴</h1>
         <p className="text-gray-300">
           「<Link href={postPath} className="text-emerald-300 hover:underline">{post.title}</Link>」の、これまでに公開された版の一覧です。
@@ -90,7 +86,7 @@ export default async function PostHistory({ params }: PageProperties): Promise<J
                   </span>
                 )}
                 <time dateTime={version.publishedAt.toISOString()} className="text-sm text-gray-400 sm:ml-auto">
-                  {formatPublicDateTime(version.publishedAt)} 公開
+                  {formatDateTime(version.publishedAt)} 公開
                 </time>
               </div>
               {isTitleChanged && (

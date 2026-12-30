@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { INPUT_CLASS_NAME } from '@/styles/class-names';
 import { MAX_REVIEW_COMMENT_LENGTH } from '@/utils/review';
 
 import type { JSX } from 'react';
@@ -68,10 +69,7 @@ export default function ReviewForm({
           rows={3}
           maxLength={MAX_REVIEW_COMMENT_LENGTH}
           disabled={isBusy}
-          className={
-            'rounded border border-gray-600 bg-gray-900 px-3 py-2 text-gray-100 '
-            + 'focus:outline-none focus:ring-2 focus:ring-emerald-500'
-          }
+          className={INPUT_CLASS_NAME}
         />
       </label>
       {error && <p role="alert" className="text-sm text-red-300">{error}</p>}

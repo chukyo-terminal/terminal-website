@@ -6,7 +6,7 @@ import { FileText, Trophy } from 'lucide-react';
 import LinkedSection from '@/components/elements/linked-section';
 import { achievementsTable, publishedPostsView } from '@/db/schema';
 import { db } from '@/lib/drizzle';
-import { formatDateString, formatJstDate, getFiscalYear } from '@/utils/date';
+import { formatDate, formatDateString, getFiscalYear } from '@/utils/date';
 
 import type { LinkedSectionHeading } from '@/components/elements/linked-section';
 import type { JSX } from 'react';
@@ -112,7 +112,7 @@ async function selectLatestPosts(): Promise<HighlightItem[]> {
       title: row.title,
       description: row.description,
       dateTime: row.publishedAt.toISOString(),
-      dateLabel: formatJstDate(row.publishedAt),
+      dateLabel: formatDate(row.publishedAt),
     }]
     : []));
 }

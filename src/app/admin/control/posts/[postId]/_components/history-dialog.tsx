@@ -2,28 +2,24 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-import {
-  CircleAlert, Eye, EyeOff, FileText, GitCompareArrows, History, Info, LoaderCircle, RotateCw, X,
-} from 'lucide-react';
-import ReactModal from 'react-modal';
+import { CircleAlert, Eye, EyeOff, FileText, GitCompareArrows, History, LoaderCircle } from 'lucide-react';
 
+import Badge from '@/components/elements/badge';
+import Callout from '@/components/elements/callout';
+import FullScreenDialog, {
+  DialogHeader, DialogLoadError, DialogLoading,
+} from '@/components/elements/full-screen-dialog';
 import { FieldDiff, LineChangeStats, TextDiff } from '@/components/elements/text-diff';
+import { INPUT_CLASS_NAME } from '@/styles/class-names';
+import { formatDateTime } from '@/utils/date';
 import { countLineChanges, diffLines } from '@/utils/diff';
 import { findDisplayedVersion, getVersionLabel, isPublicVersion, isPublishedVersion } from '@/utils/post-versions';
 
 import MarkdownPreview from './markdown-preview';
-import { formatDateTime } from '../../_lib/date-format';
 
-import type { JSX, ReactNode } from 'react';
-import type { PostVersion } from '@/utils/post-versions';
+import type { JSX } from 'react';
 import type { ActionResult } from '@/types';
-
-
-/**
- * バッジの共通クラス。
- */
-const BADGE_CLASS_NAME = 'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] '
-  + 'leading-none whitespace-nowrap';
+import type { PostVersion } from '@/utils/post-versions';
 
 
 /**
@@ -59,18 +55,16 @@ function VersionBadges({
   return (
     <span className="flex flex-wrap gap-1">
       {!isPublishedVersion(version) && (
-        <span className={`${BADGE_CLASS_NAME} border-gray-500 text-gray-300`}>未公開</span>
+        <Badge size="sm" className="border-gray-500 text-gray-300">未公開</Badge>
       )}
       {version.identifier === displayedIdentifier && (
-        <span className={`${BADGE_CLASS_NAME} border-emerald-500/60 text-emerald-300`} title="公開ページに表示されている版">
-          表示中
-        </span>
+        <Badge size="sm" className="border-emerald-500/60 text-emerald-300" title="公開ページに表示されている版">表示中</Badge>
       )}
       {isPublishedVersion(version) && version.isPrivate && (
-        <span className={`${BADGE_CLASS_NAME} border-red-500/60 text-red-300`}>
+        <Badge size="sm" className="border-red-500/60 text-red-300">
           <EyeOff className="h-3 w-3" aria-hidden />
           非公開
-        </span>
+        </Badge>
       )}
     </span>
   );
@@ -87,31 +81,6 @@ function formatVersionDate(version: PostVersion): string {
   return version.publishedAt
     ? `${formatDateTime(version.publishedAt)} 公開`
     : `${formatDateTime(version.updatedAt)} 保存`;
-}
-
-
-/**
- * 補足の表示。
- *
- * @param properties - プロパティ
- * @returns 補足の要素
- */
-function Note({ tone, children }: { tone: 'info' | 'warning'; children: ReactNode }): JSX.Element {
-  return (
-    <p
-      className={
-        'flex gap-2 rounded border px-3 py-2 text-xs '
-        + (tone === 'warning'
-          ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
-          : 'border-gray-600 bg-gray-900/60 text-gray-300')
-      }
-    >
-      {tone === 'warning'
-        ? <CircleAlert className="mt-px h-4 w-4 shrink-0" aria-hidden />
-        : <Info className="mt-px h-4 w-4 shrink-0" aria-hidden />}
-      <span>{children}</span>
-    </p>
-  );
 }
 
 
@@ -252,15 +221,17 @@ export default function HistoryDialog({
     }
     if (!isPublishedVersion(selected)) {
       return (
-        <Note tone="info">
-          まだ公開されていない版（下書き）です。公開すると新しい版として履歴に追加されます。
-          {hasUnsavedChanges && 'エディタの保存されていない変更は含まれていません。'}
-        </Note>
+        <Callout tone="info" size="xs">
+          <p>
+            まだ公開されていない版（下書き）です。公開すると新しい版として履歴に追加されます。
+            {hasUnsavedChanges && 'エディタの保存されていない変更は含まれていません。'}
+          </p>
+        </Callout>
       );
     }
     if (!onSetPrivate) {
       return selected.isPrivate
-        ? <Note tone="info">この版は非公開のため、公開ページの編集履歴には表示されません。</Note>
+        ? <Callout tone="info" size="xs"><p>この版は非公開のため、公開ページの編集履歴には表示されません。</p></Callout>
         : null;
     }
     const isOnlyPublicVersion = !selected.isPrivate && publicVersions.length === 1;
@@ -272,20 +243,24 @@ export default function HistoryDialog({
     let note: JSX.Element | null = null;
     if (isOnlyPublicVersion) {
       note = (
-        <Note tone="info">
-          公開中の版がこの版だけのため、非公開にできません。記事全体を非公開にする場合は、編集画面の「非公開にする」を設定して保存してください。
-        </Note>
+        <Callout tone="info" size="xs">
+          <p>
+            公開中の版がこの版だけのため、非公開にできません。記事全体を非公開にする場合は、編集画面の「非公開にする」を設定して保存してください。
+          </p>
+        </Callout>
       );
     } else if (fallback) {
       note = (
-        <Note tone="warning">
-          現在、公開ページにはこの版が表示されています。非公開にすると、{getVersionLabel(fallback)}の内容が表示されます。
-        </Note>
+        <Callout tone="warning" icon={CircleAlert} size="xs">
+          <p>
+            現在、公開ページにはこの版が表示されています。非公開にすると、{getVersionLabel(fallback)}の内容が表示されます。
+          </p>
+        </Callout>
       );
     } else if (willBeDisplayed) {
-      note = <Note tone="warning">公開に戻すと、公開ページにはこの版の内容が表示されます。</Note>;
+      note = <Callout tone="warning" icon={CircleAlert} size="xs"><p>公開に戻すと、公開ページにはこの版の内容が表示されます。</p></Callout>;
     } else if (selected.isPrivate) {
-      note = <Note tone="info">この版は非公開のため、公開ページの編集履歴には表示されません。</Note>;
+      note = <Callout tone="info" size="xs"><p>この版は非公開のため、公開ページの編集履歴には表示されません。</p></Callout>;
     }
     return (
       <div className="flex flex-col gap-2">
@@ -316,27 +291,9 @@ export default function HistoryDialog({
 
   let body: JSX.Element;
   if (loadError) {
-    body = (
-      <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm">
-        <CircleAlert className="h-8 w-8 text-red-400" aria-hidden />
-        <p className="text-red-200">{loadError}</p>
-        <button
-          type="button"
-          onClick={() => setReloadCount((count) => count + 1)}
-          className="inline-flex items-center gap-1.5 rounded border border-gray-600 px-3 py-1.5 hover:bg-gray-700"
-        >
-          <RotateCw className="h-4 w-4" aria-hidden />
-          再読み込み
-        </button>
-      </div>
-    );
+    body = <DialogLoadError message={loadError} onReload={() => setReloadCount((count) => count + 1)} />;
   } else if (!versions) {
-    body = (
-      <div className="flex flex-1 items-center justify-center gap-2 text-sm text-gray-400" role="status">
-        <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden />
-        読み込んでいます…
-      </div>
-    );
+    body = <DialogLoading>読み込んでいます…</DialogLoading>;
   } else {
     const newestFirst = versions.toReversed();
     body = (
@@ -351,10 +308,7 @@ export default function HistoryDialog({
             aria-label="表示する版"
             value={selectedIdentifier ?? ''}
             onChange={(event) => selectVersion(Number(event.target.value))}
-            className={
-              'w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-gray-200 '
-              + 'focus:outline-none focus:ring-2 focus:ring-emerald-500'
-            }
+            className={`${INPUT_CLASS_NAME} text-sm text-gray-200!`}
           >
             {newestFirst.map((version) => (
               <option key={version.identifier} value={version.identifier}>
@@ -474,36 +428,21 @@ export default function HistoryDialog({
   }
 
   return (
-    <ReactModal
-      isOpen={true}
-      onRequestClose={onRequestClose}
-      contentLabel="編集履歴"
-      className={
-        'fixed inset-2 flex flex-col overflow-hidden rounded-lg bg-gray-800 shadow-lg outline-none '
-        + 'sm:inset-6 lg:inset-x-12 lg:inset-y-10'
-      }
-      overlayClassName="fixed inset-0 z-[100] bg-[rgba(55,65,81,0.8)]"
-      ariaHideApp={false}
-    >
-      <div className="flex items-start gap-3 border-b border-gray-700 px-4 py-3">
-        <History className="mt-1 h-5 w-5 shrink-0 text-emerald-400" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold">編集履歴</h2>
-          <p className="text-xs text-gray-400">
+    <FullScreenDialog label="編集履歴" isWide onRequestClose={onRequestClose}>
+      <DialogHeader
+        icon={History}
+        title="編集履歴"
+        description={(
+          <>
             公開した版ごとの内容を確認できます。非公開にした版は、公開ページの編集履歴に表示されなくなります。
             {isPostPrivate && '（記事全体が非公開に設定されているため、現在はどの版もサイトに表示されません）'}
-          </p>
-        </div>
-        <button
-          type="button"
-          aria-label="編集履歴を閉じる"
-          onClick={onRequestClose}
-          className="rounded p-1 text-gray-400 hover:bg-gray-700 hover:text-white"
-        >
-          <X className="h-5 w-5" aria-hidden />
-        </button>
-      </div>
+          </>
+        )}
+        align="start"
+        closeLabel="編集履歴を閉じる"
+        onClose={onRequestClose}
+      />
       {body}
-    </ReactModal>
+    </FullScreenDialog>
   );
 }

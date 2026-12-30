@@ -2,15 +2,20 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import {
-  AlertTriangle, CheckCircle2, ExternalLink, Inbox, Mail, MailCheck, MessageSquare, RefreshCw, Search, SearchX,
-  UserRound, X,
+  AlertTriangle, CheckCircle2, Inbox, Mail, MailCheck, MessageSquare, RefreshCw, UserRound,
 } from 'lucide-react';
 
+import { EmptyState, NoResults } from '@/components/elements/empty-state';
+import { FilterChips, FilterSelect, ResultCount, SearchInput } from '@/components/elements/list-filters';
+import NewTabLink from '@/components/elements/new-tab-link';
+import RelativeTime from '@/components/elements/relative-time';
+import { ACTION_BUTTON_CLASS_NAME } from '@/styles/class-names';
+import { formatDateTime, formatRelativeTime } from '@/utils/date';
+
 import ContactStatusBadge from './contact-status-badge';
-import { formatDateTime, formatRelativeTime } from '@/app/admin/control/posts/_lib/date-format';
 import { isMailSyncFailing } from '../_lib/contact';
 import {
   ASSIGNEE_FILTER_ME, ASSIGNEE_FILTER_NONE, CONTACT_SORT_ORDERS, CONTACT_STATUS_FILTERS, DEFAULT_CONTACT_FILTERS,
@@ -18,24 +23,10 @@ import {
 } from '../_lib/contact-list';
 
 import type { JSX } from 'react';
-import type { ContactListItem, StaffUser } from '../_lib/contact';
-import type { ContactListFilters, ContactSortOrder } from '../_lib/contact-list';
-import type { MailSyncResult, MailSyncStatus } from '@/utils/contact-mail-sync';
 import type { ActionResult } from '@/types';
-
-
-/**
- * 一覧が空のときの表示の共通クラス。
- */
-const EMPTY_STATE_CLASS_NAME = 'flex flex-col items-center rounded-lg border border-dashed border-gray-700 px-6 '
-  + 'text-center';
-
-
-/**
- * セレクトボックスの共通クラス。
- */
-const SELECT_CLASS_NAME = 'w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-gray-200 '
-  + 'focus:outline-none focus:ring-2 focus:ring-emerald-500';
+import type { MailSyncResult, MailSyncStatus } from '@/utils/contact-mail-sync';
+import type { ContactListItem, StaffUser } from '../_lib/contact';
+import type { ContactListFilters } from '../_lib/contact-list';
 
 
 /**
@@ -57,9 +48,7 @@ function ContactCard({ contact, now }: { contact: ContactListItem; now: Date }):
         <ContactStatusBadge status={contact.status} needsReply={contact.needsReply} />
         <span className="ml-auto text-xs text-gray-500">
           受付{' '}
-          <time dateTime={contact.createdAt.toISOString()} title={formatDateTime(contact.createdAt)}>
-            {formatRelativeTime(contact.createdAt, now)}
-          </time>
+          <RelativeTime date={contact.createdAt} now={now} />
         </span>
       </div>
       <h2
@@ -94,9 +83,7 @@ function ContactCard({ contact, now }: { contact: ContactListItem; now: Date }):
         {contact.messageCount > 0 && (
           <span>
             最終更新{' '}
-            <time dateTime={contact.lastActivityAt.toISOString()} title={formatDateTime(contact.lastActivityAt)}>
-              {formatRelativeTime(contact.lastActivityAt, now)}
-            </time>
+            <RelativeTime date={contact.lastActivityAt} now={now} />
           </span>
         )}
       </div>
@@ -200,10 +187,7 @@ function MailSyncStatusBar({ status, now, onSync }: {
           type="button"
           onClick={() => void sync()}
           disabled={isSyncing}
-          className={
-            'inline-flex items-center gap-1.5 rounded border border-gray-700 px-2.5 py-1 text-gray-300 sm:ml-auto '
-            + 'hover:border-gray-500 hover:bg-gray-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-60'
-          }
+          className={`${ACTION_BUTTON_CLASS_NAME} sm:ml-auto`}
         >
           <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} aria-hidden />
           今すぐ確認
@@ -258,7 +242,6 @@ export default function ContactList({
   now,
   onSyncMail,
 }: ContactListProperties): JSX.Element {
-  const searchInputReference = useRef<HTMLInputElement>(null);
   const [filters, setFilters] = useState(initialFilters);
 
   // 無効化した管理者が担当しているお問い合わせも絞り込めるよう、担当者の選択肢に含める
@@ -269,7 +252,7 @@ export default function ContactList({
         map.set(contact.assignee.id, contact.assignee.name);
       }
     }
-    return [...map].map(([id, name]) => ({ id, name }));
+    return [...map].map(([id, name]) => ({ value: String(id), label: name }));
   }, [contacts, staffUsers]);
 
   const visibleContacts = useMemo(
@@ -284,7 +267,7 @@ export default function ContactList({
   const isFiltered = hasActiveFilters(filters);
   // URL で指定された担当者が存在しない場合も選択肢に表示する
   const isUnknownAssignee = /^\d+$/.test(filters.assignee)
-    && !assignees.some((user) => String(user.id) === filters.assignee);
+    && !assignees.some((user) => user.value === filters.assignee);
 
   /**
    * 表示条件を変更し、URL に反映する（再読み込みしても条件が保たれるようにする）。
@@ -298,20 +281,12 @@ export default function ContactList({
     globalThis.history.replaceState(null, '', query ? `?${query}` : globalThis.location.pathname);
   }
 
-  // 「/」キーで検索欄にフォーカスする
-  const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    const target = event.target as HTMLElement | null;
-    const isTyping = target?.closest('input, textarea, select, [contenteditable="true"]');
-    if (event.key === '/' && !isTyping && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      searchInputReference.current?.focus();
-    }
-  });
-  useEffect(() => {
-    const listener = (event: KeyboardEvent): void => handleKeyDown(event);
-    globalThis.addEventListener('keydown', listener);
-    return () => globalThis.removeEventListener('keydown', listener);
-  }, []);
+  /**
+   * 絞り込み条件を解除する（並び順は保つ）。
+   */
+  function clearFilters(): void {
+    updateFilters({ ...DEFAULT_CONTACT_FILTERS, sort: filters.sort });
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -328,155 +303,63 @@ export default function ContactList({
 
       {contacts.length === 0 ? (
         // お問い合わせが1件もない場合
-        <div className={`${EMPTY_STATE_CLASS_NAME} gap-3 py-16`}>
-          <Inbox className="h-10 w-10 text-gray-600" aria-hidden />
-          <p className="font-medium text-gray-200">まだお問い合わせはありません</p>
-          <p className="text-sm text-gray-400">お問い合わせフォームから送信されると、ここに表示されます。</p>
-          <a
-            href="/contact"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-sm text-emerald-400 hover:underline"
-          >
-            お問い合わせフォームを開く
-            <ExternalLink className="h-4 w-4" aria-hidden />
-          </a>
-        </div>
+        <EmptyState
+          isEvenlySpaced
+          icon={Inbox}
+          title="まだお問い合わせはありません"
+          description="お問い合わせフォームから送信されると、ここに表示されます。"
+        >
+          <NewTabLink href="/contact">お問い合わせフォームを開く</NewTabLink>
+        </EmptyState>
       ) : (
         <>
           {/* 対応状況による絞り込み */}
-          <div
-            role="group"
-            aria-label="対応状況で絞り込む"
-            className={
-              '-mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0 '
-              + '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
-            }
-          >
-            {CONTACT_STATUS_FILTERS.map((filter) => {
-              const isSelected = filters.status === filter.value;
-              return (
-                <button
-                  key={filter.value}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => updateFilters({ status: filter.value })}
-                  className={
-                    'inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors '
-                    + (isSelected
-                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                      : 'border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200')
-                  }
-                >
-                  {filter.label}
-                  <span
-                    className={
-                      'rounded-full px-1.5 text-xs tabular-nums '
-                      + (isSelected ? 'bg-emerald-500/25 text-emerald-100' : 'bg-gray-800 text-gray-400')
-                    }
-                  >
-                    {statusCounts[filter.value]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <FilterChips
+            label="対応状況で絞り込む"
+            options={CONTACT_STATUS_FILTERS}
+            value={filters.status}
+            counts={statusCounts}
+            isScrollable
+            onChange={(status) => updateFilters({ status })}
+          />
 
           {/* キーワード・担当者・並び順 */}
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_11rem_12rem]">
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500"
-                aria-hidden
-              />
-              <input
-                ref={searchInputReference}
-                type="search"
-                value={filters.query}
-                onChange={(event) => updateFilters({ query: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && filters.query !== '') {
-                    event.preventDefault();
-                    updateFilters({ query: '' });
-                  }
-                }}
-                placeholder="名前・メールアドレス・件名・本文で検索"
-                aria-label="キーワードで検索"
-                className={
-                  'w-full rounded border border-gray-600 bg-gray-900 py-2 pr-16 pl-9 text-sm text-gray-200 '
-                  + 'placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 '
-                  + '[&::-webkit-search-cancel-button]:hidden'
-                }
-              />
-              <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
-                {filters.query === '' ? (
-                  <kbd
-                    title="「/」キーで検索欄に移動"
-                    className="hidden rounded border border-gray-600 px-1.5 font-mono text-xs text-gray-500 sm:inline"
-                  >
-                    /
-                  </kbd>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label="キーワードを消去"
-                    onClick={() => {
-                      updateFilters({ query: '' });
-                      searchInputReference.current?.focus();
-                    }}
-                    className="rounded p-1 text-gray-400 hover:bg-gray-700 hover:text-white"
-                  >
-                    <X className="h-4 w-4" aria-hidden />
-                  </button>
-                )}
-              </div>
-            </div>
+            <SearchInput
+              value={filters.query}
+              placeholder="名前・メールアドレス・件名・本文で検索"
+              hasShortcut
+              onChange={(query) => updateFilters({ query })}
+            />
             <div className="grid grid-cols-2 gap-3 md:contents">
-              <select
-                aria-label="担当者で絞り込む"
+              <FilterSelect
+                label="担当者で絞り込む"
+                options={[
+                  { value: '', label: 'すべての担当者' },
+                  ...(currentUserId === null ? [] : [{ value: ASSIGNEE_FILTER_ME, label: '自分の担当' }]),
+                  { value: ASSIGNEE_FILTER_NONE, label: '未割り当て' },
+                  ...(isUnknownAssignee ? [{ value: filters.assignee, label: '不明なユーザー' }] : []),
+                  ...assignees,
+                ]}
                 value={filters.assignee}
-                onChange={(event) => updateFilters({ assignee: event.target.value })}
-                className={SELECT_CLASS_NAME}
-              >
-                <option value="">すべての担当者</option>
-                {currentUserId !== null && <option value={ASSIGNEE_FILTER_ME}>自分の担当</option>}
-                <option value={ASSIGNEE_FILTER_NONE}>未割り当て</option>
-                {isUnknownAssignee && <option value={filters.assignee}>不明なユーザー</option>}
-                {assignees.map((user) => (
-                  <option key={user.id} value={String(user.id)}>{user.name}</option>
-                ))}
-              </select>
-              <select
-                aria-label="並び順"
+                onChange={(assignee) => updateFilters({ assignee })}
+              />
+              <FilterSelect
+                label="並び順"
+                options={CONTACT_SORT_ORDERS}
                 value={filters.sort}
-                onChange={(event) => updateFilters({ sort: event.target.value as ContactSortOrder })}
-                className={SELECT_CLASS_NAME}
-              >
-                {CONTACT_SORT_ORDERS.map((order) => (
-                  <option key={order.value} value={order.value}>{order.label}</option>
-                ))}
-              </select>
+                onChange={(sort) => updateFilters({ sort })}
+              />
             </div>
           </div>
 
           {/* 件数 */}
-          <div className="flex flex-wrap items-center gap-3 text-sm text-gray-400" aria-live="polite">
-            <span>
-              {isFiltered
-                ? `${contacts.length}件中 ${visibleContacts.length}件を表示`
-                : `${visibleContacts.length}件`}
-            </span>
-            {isFiltered && (
-              <button
-                type="button"
-                onClick={() => updateFilters({ ...DEFAULT_CONTACT_FILTERS, sort: filters.sort })}
-                className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-                条件をクリア
-              </button>
-            )}
-          </div>
+          <ResultCount
+            total={contacts.length}
+            visible={visibleContacts.length}
+            isFiltered={isFiltered}
+            onClear={clearFilters}
+          />
 
           {visibleContacts.length > 0 ? (
             <ul className="flex flex-col gap-3">
@@ -486,17 +369,7 @@ export default function ContactList({
             </ul>
           ) : (
             // 条件に一致するお問い合わせがない場合
-            <div className={`${EMPTY_STATE_CLASS_NAME} gap-3 py-12`}>
-              <SearchX className="h-8 w-8 text-gray-600" aria-hidden />
-              <p className="text-gray-300">条件に一致するお問い合わせはありません</p>
-              <button
-                type="button"
-                onClick={() => updateFilters({ ...DEFAULT_CONTACT_FILTERS, sort: filters.sort })}
-                className="text-sm text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                条件をクリア
-              </button>
-            </div>
+            <NoResults itemName="お問い合わせ" onClear={clearFilters} />
           )}
         </>
       )}

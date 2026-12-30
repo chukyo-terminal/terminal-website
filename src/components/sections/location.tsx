@@ -1,33 +1,17 @@
-'use client';
-
-import { motion } from 'framer-motion';
 import { MapPin } from 'lucide-react';
+
+import Reveal from '@/components/elements/reveal';
+import SectionHeading from '@/components/elements/section-heading';
 
 export default function Location() {
   return (
     <div className="space-y-8  z-50">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        viewport={{ once: true }}
-        className="space-y-4"
-      >
-        <h2 className="text-4xl font-bold text-emerald-400 flex items-center">
-          <MapPin className="mr-2 h-8 w-8" aria-hidden />
-          活動場所
-        </h2>
-        <div className="h-1 w-20 bg-emerald-400 rounded"></div>
-      </motion.div>
+      <Reveal>
+        <SectionHeading icon={MapPin}>活動場所</SectionHeading>
+      </Reveal>
 
       <div className="grid md:grid-cols-2 gap-8">
-        <motion.div
-          initial={{ opacity: 0, x: -30 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.6 }}
-          viewport={{ once: true }}
-          className="space-y-4"
-        >
+        <Reveal from={{ x: -30 }} duration={0.6} className="space-y-4">
           <div className="bg-gray-800 border border-gray-700 rounded-lg p-6 shadow-lg">
             <h3 className="text-xl font-bold">11号館4階</h3>
             <p className="text-gray-400 mt-2">
@@ -48,7 +32,7 @@ export default function Location() {
               </p>
             </div>
           </div>
-        </motion.div>
+        </Reveal>
       </div>
     </div>
   );

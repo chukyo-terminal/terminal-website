@@ -1,39 +1,34 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 
 import {
-  AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronUp, Copy, Inbox, LoaderCircle, Mail, Paperclip,
-  RefreshCw, RotateCcw, Send, Trash2, UserRound, X,
+  AlertTriangle, Check, CheckCircle2, ChevronDown, ChevronUp, Copy, Inbox, LoaderCircle, Mail, Paperclip, RefreshCw,
+  RotateCcw, Send, Trash2, UserRound,
 } from 'lucide-react';
 
-import ReplyComposer from './reply-composer';
-import Modal from '@/components/elements/modal';
-import { formatDateTime, formatRelativeTime } from '@/app/admin/control/posts/_lib/date-format';
+import Alert from '@/components/elements/alert';
+import BackLink from '@/components/elements/back-link';
+import { DeleteModal } from '@/components/elements/form-modal';
+import { ACTION_BUTTON_CLASS_NAME, INPUT_CLASS_NAME } from '@/styles/class-names';
 import { splitQuotedText } from '@/utils/contact';
+import { formatDateTime, formatRelativeTime } from '@/utils/date';
+
+import ReplyComposer from './reply-composer';
 import ContactStatusBadge from '../../_components/contact-status-badge';
 
 import type { JSX, ReactNode } from 'react';
+import type { ActionResult } from '@/types';
 import type {
   ContactDetail, ContactMessage, InquirerMessageFormValues, ReplyFormValues, StaffUser,
 } from '../../_lib/contact';
-import type { ActionResult } from '@/types';
 
 
 /**
  * お問い合わせ一覧のパス。
  */
 const CONTACT_LIST_PATH = '/admin/control/contact';
-
-
-/**
- * 操作ボタンの共通クラス。
- */
-const ACTION_BUTTON_CLASS_NAME = 'inline-flex items-center justify-center gap-1.5 rounded border border-gray-700 '
-  + 'px-2.5 py-1 text-sm text-gray-300 hover:border-gray-500 hover:bg-gray-800 hover:text-white '
-  + 'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent';
 
 
 /**
@@ -45,7 +40,7 @@ const CARD_CLASS_NAME = 'flex flex-col gap-3 rounded-lg border border-gray-800 b
 /**
  * 操作中の処理を表すキー。
  */
-type BusyKey = 'reload' | 'assign' | 'complete' | 'send' | 'record' | 'delete-contact' | `message:${number}` | null;
+type BusyKey = 'reload' | 'assign' | 'complete' | 'send' | 'record' | null;
 
 
 /**
@@ -57,7 +52,7 @@ type DeleteTarget = { type: 'contact' } | { type: 'message'; message: ContactMes
 /**
  * エラーメッセージを表示する場所（操作した場所の近くに表示する）。
  */
-type ErrorArea = 'global' | 'composer' | 'modal';
+type ErrorArea = 'global' | 'composer';
 
 
 /**
@@ -73,21 +68,6 @@ function describeOpenStatus(contact: Pick<ContactDetail, 'status' | 'needsReply'
   return contact.needsReply
     ? '問い合わせ者から返信が届いています。'
     : '返信済みです。対応が終わったら完了にしてください。';
-}
-
-
-/**
- * 日時（正確な日時と相対時刻）。
- *
- * @param properties - プロパティ
- * @returns 日時の要素
- */
-function DateTime({ date, now }: { date: Date; now: Date }): JSX.Element {
-  return (
-    <time dateTime={date.toISOString()} className="text-xs text-gray-500">
-      {formatDateTime(date)}（{formatRelativeTime(date, now)}）
-    </time>
-  );
 }
 
 
@@ -141,7 +121,9 @@ function MessageCard({
         <styles.icon className={`h-4 w-4 shrink-0 ${styles.iconClassName}`} aria-hidden />
         <h3 className="font-medium break-all text-gray-100">{title}</h3>
         {note && <span className="text-xs text-gray-400">{note}</span>}
-        <span className="ml-auto"><DateTime date={date} now={now} /></span>
+        <time dateTime={date.toISOString()} className="ml-auto text-xs leading-6 text-gray-500">
+          {formatDateTime(date)}（{formatRelativeTime(date, now)}）
+        </time>
       </header>
       <p className="text-sm break-words text-gray-400">
         <span className="text-gray-500">件名: </span>
@@ -325,38 +307,6 @@ export default function ContactDetailView({
   }
 
   /**
-   * 削除の確認で「削除する」が押されたときに、削除する。
-   */
-  async function confirmDelete(): Promise<void> {
-    if (!deleteTarget || busyKey !== null) {
-      return;
-    }
-    if (deleteTarget.type === 'message') {
-      const { id } = deleteTarget.message;
-      if (await run(`message:${id}`, 'modal', () => onDeleteInquirerMessage(id))) {
-        setDeleteTarget(null);
-      }
-      return;
-    }
-    setBusyKey('delete-contact');
-    setError(null);
-    try {
-      const result = await onDeleteContact();
-      if (!result.ok) {
-        setError({ message: result.error, area: 'modal' });
-        setBusyKey(null);
-        return;
-      }
-      // 一覧に戻るまで操作できないよう、操作中のままにする
-      router.push(CONTACT_LIST_PATH);
-    } catch (e) {
-      console.error('Failed to delete contact:', e);
-      setError({ message: '操作に失敗しました。通信環境を確認して、再度お試しください。', area: 'modal' });
-      setBusyKey(null);
-    }
-  }
-
-  /**
    * 問い合わせ者のメールアドレスをクリップボードにコピーする。
    */
   async function copyEmail(): Promise<void> {
@@ -369,28 +319,12 @@ export default function ContactDetailView({
     }
   }
 
-  /**
-   * 削除の確認を閉じる。
-   */
-  function closeDeleteConfirmation(): void {
-    if (busyKey === null) {
-      setDeleteTarget(null);
-      setError(null);
-    }
-  }
-
   return (
     <div className="flex flex-col gap-6">
       {/* ヘッダー */}
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <Link
-            href={CONTACT_LIST_PATH}
-            className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-emerald-400"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            お問い合わせ一覧
-          </Link>
+          <BackLink href={CONTACT_LIST_PATH}>お問い合わせ一覧</BackLink>
           <button
             type="button"
             onClick={() => void run('reload', 'global', onReload)}
@@ -405,22 +339,9 @@ export default function ContactDetailView({
       </div>
 
       {error?.area === 'global' && (
-        <div
-          role="alert"
-          className={
-            'flex items-start gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200'
-          }
-        >
-          <p className="min-w-0 flex-1">{error.message}</p>
-          <button
-            type="button"
-            onClick={() => setError(null)}
-            aria-label="閉じる"
-            className="rounded p-0.5 hover:bg-red-500/20"
-          >
-            <X className="h-4 w-4" aria-hidden />
-          </button>
-        </div>
+        <Alert type="error" closeLabel="閉じる" onClose={() => setError(null)}>
+          <p>{error.message}</p>
+        </Alert>
       )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -468,10 +389,7 @@ export default function ContactDetailView({
                   void run('assign', 'global', () => onAssign(value === '' ? null : Number(value)));
                 }}
                 disabled={isBusy}
-                className={
-                  'w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-gray-200 '
-                  + 'focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60'
-                }
+                className={`${INPUT_CLASS_NAME} text-sm text-gray-200! disabled:opacity-60`}
               >
                 <option value="">未割り当て</option>
                 {isInactiveAssignee && contact.assignee && (
@@ -527,8 +445,8 @@ export default function ContactDetailView({
                     className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-700 hover:text-white"
                   >
                     {isEmailCopied
-                      ? <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
-                      : <Copy className="h-3.5 w-3.5" aria-hidden />}
+                      ? <Check className="h-4 w-4 text-emerald-400" aria-hidden />
+                      : <Copy className="h-4 w-4" aria-hidden />}
                   </button>
                 </dd>
               </div>
@@ -636,57 +554,54 @@ export default function ContactDetailView({
         </div>
       </div>
 
-      {/* 削除の確認 */}
-      <Modal
-        isOpen={deleteTarget !== null}
-        onRequestClose={closeDeleteConfirmation}
-        contentLabel={deleteTarget?.type === 'message' ? '記録を削除' : 'お問い合わせを削除'}
-      >
-        {deleteTarget && (
-          <div className="flex flex-col gap-4">
-            <p className="text-sm text-gray-300">
-              {deleteTarget.type === 'message'
-                ? '問い合わせ者からの返信の記録を削除します。この操作は取り消せません。'
-                  + (deleteTarget.message.receivedMail
-                    ? 'メールボックスのメールは削除されません。削除した記録は、自動で記録し直されません。'
-                    : '')
-                : 'このお問い合わせと、すべてのやり取りの記録を削除します。この操作は取り消せません。'
-                  + '迷惑メールなど、記録を残す必要がない場合のみ削除してください。'}
-            </p>
-            <blockquote
-              className={
-                'max-h-40 overflow-y-auto rounded border-l-2 border-gray-600 bg-gray-900/60 px-3 py-2 text-sm '
-                + 'whitespace-pre-wrap break-words text-gray-400'
-              }
-            >
-              {deleteTarget.type === 'message' ? deleteTarget.message.content : contact.subject}
-            </blockquote>
-            {error?.area === 'modal' && <p role="alert" className="text-sm text-red-400">{error.message}</p>}
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={closeDeleteConfirmation}
-                disabled={isBusy}
-                className="rounded px-4 py-2 text-gray-300 hover:bg-gray-700 disabled:opacity-60"
-              >
-                キャンセル
-              </button>
-              <button
-                type="button"
-                onClick={() => void confirmDelete()}
-                disabled={isBusy}
-                className={
-                  'inline-flex items-center gap-2 rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700 '
-                  + 'disabled:opacity-60'
-                }
-              >
-                {isBusy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
-                削除する
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      {deleteTarget?.type === 'contact' && (
+        <DeleteModal
+          title="お問い合わせを削除"
+          fallbackMessage="操作に失敗しました。通信環境を確認して、再度お試しください。"
+          submitLabel="削除する"
+          quote={contact.subject}
+          onSubmit={async () => {
+            const result = await onDeleteContact();
+            if (!result.ok) {
+              return result.error;
+            }
+            router.push(CONTACT_LIST_PATH);
+            return null;
+          }}
+          onClose={() => setDeleteTarget(null)}
+        >
+          <p className="text-sm text-gray-300">
+            {'このお問い合わせと、すべてのやり取りの記録を削除します。この操作は取り消せません。'
+              + '迷惑メールなど、記録を残す必要がない場合のみ削除してください。'}
+          </p>
+        </DeleteModal>
+      )}
+
+      {deleteTarget?.type === 'message' && (
+        <DeleteModal
+          title="記録を削除"
+          fallbackMessage="操作に失敗しました。通信環境を確認して、再度お試しください。"
+          submitLabel="削除する"
+          quote={deleteTarget.message.content}
+          onSubmit={async () => {
+            const result = await onDeleteInquirerMessage(deleteTarget.message.id);
+            if (!result.ok) {
+              return result.error;
+            }
+            setContact(result.data);
+            setNow(new Date());
+            setDeleteTarget(null);
+            return null;
+          }}
+          onClose={() => setDeleteTarget(null)}
+        >
+          <p className="text-sm text-gray-300">
+            問い合わせ者からの返信の記録を削除します。この操作は取り消せません。
+            {deleteTarget.message.receivedMail
+              && 'メールボックスのメールは削除されません。削除した記録は、自動で記録し直されません。'}
+          </p>
+        </DeleteModal>
+      )}
     </div>
   );
 }

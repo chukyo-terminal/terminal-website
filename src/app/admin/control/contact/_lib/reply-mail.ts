@@ -4,7 +4,7 @@
  * 送信前のプレビュー（ブラウザ）と実際の送信（サーバー）で同じ内容になるよう、両方からこのモジュールを使用する。
  */
 
-import { formatDateTime } from '@/app/admin/control/posts/_lib/date-format';
+import { formatDateTime } from '@/utils/date';
 import { splitQuotedText } from '@/utils/contact';
 
 import type { ContactDetail } from './contact';

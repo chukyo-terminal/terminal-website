@@ -5,12 +5,12 @@ import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 
 import CopyButton from '@/components/elements/copy-button';
-import Modal from '@/components/elements/modal';
+import FormModal from '@/components/elements/form-modal';
+import { INPUT_CLASS_NAME } from '@/styles/class-names';
+import { formatDateTime } from '@/utils/date';
 import {
   DEFAULT_SHARE_LINK_DURATION, SHARE_LINK_DURATIONS, getSharedPostPath, isShareLinkDuration,
 } from '@/utils/post-share';
-
-import { formatDateTime } from '../../_lib/date-format';
 
 import type { JSX } from 'react';
 import type { ShareLink, ShareLinkDuration } from '@/utils/post-share';
@@ -79,7 +79,23 @@ export default function ShareDialog({
   }
 
   return (
-    <Modal isOpen onRequestClose={onRequestClose} contentLabel="限定共有">
+    <FormModal
+      title="限定共有"
+      submitLabel={link ? null : 'リンクを発行'}
+      tone="create"
+      isSubmitting={isBusy}
+      error={null}
+      onSubmit={() => run(() => onCreate(days))}
+      onDelete={link ? () => void run(async () => {
+        const result = await onRevoke();
+        return result.ok ? { ok: true, data: null } : result;
+      }) : undefined}
+      deleteLabel="リンクを無効にする"
+      closeLabel="閉じる"
+      isClosableWhileSubmitting
+      submitsOnEnter={false}
+      onClose={onRequestClose}
+    >
       <div className="flex flex-col gap-3 text-sm">
         {hasUnsavedChanges && <p className="text-amber-300">未保存の変更は、共有ページに表示されません。</p>}
         {link && url ? (
@@ -91,10 +107,7 @@ export default function ShareDialog({
                 value={url}
                 aria-label="共有リンク"
                 onFocus={(event) => event.target.select()}
-                className={
-                  'min-w-0 flex-1 rounded border border-gray-600 bg-gray-900 px-3 py-2 text-gray-100 '
-                  + 'focus:outline-none focus:ring-2 focus:ring-emerald-500'
-                }
+                className={`${INPUT_CLASS_NAME} min-w-0 flex-1`}
               />
               <CopyButton
                 text={url}
@@ -126,10 +139,7 @@ export default function ShareDialog({
                   setDays(value);
                 }
               }}
-              className={
-                'rounded border border-gray-600 bg-gray-900 px-3 py-2 text-gray-100 '
-                + 'focus:outline-none focus:ring-2 focus:ring-emerald-500'
-              }
+              className={`${INPUT_CLASS_NAME} w-auto!`}
             >
               {SHARE_LINK_DURATIONS.map((duration) => (
                 <option key={duration} value={duration}>{duration}日間</option>
@@ -138,45 +148,7 @@ export default function ShareDialog({
           </label>
         )}
         {error && <p role="alert" className="text-red-300">{error}</p>}
-        <div className="mt-2 flex flex-wrap justify-end gap-2">
-          {link && (
-            <button
-              type="button"
-              onClick={() => run(async () => {
-                const result = await onRevoke();
-                return result.ok ? { ok: true, data: null } : result;
-              })}
-              disabled={isBusy}
-              className={
-                'rounded border border-red-500/60 px-4 py-2 text-red-200 enabled:hover:bg-red-950 '
-                + 'disabled:cursor-not-allowed disabled:opacity-50'
-              }
-            >
-              リンクを無効にする
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onRequestClose}
-            className="rounded bg-gray-600 px-4 py-2 hover:bg-gray-500"
-          >
-            閉じる
-          </button>
-          {!link && (
-            <button
-              type="button"
-              onClick={() => run(() => onCreate(days))}
-              disabled={isBusy}
-              className={
-                'rounded bg-emerald-600 px-4 py-2 text-white enabled:hover:bg-emerald-700 '
-                + 'disabled:cursor-not-allowed disabled:opacity-50'
-              }
-            >
-              リンクを発行
-            </button>
-          )}
-        </div>
       </div>
-    </Modal>
+    </FormModal>
   );
 }

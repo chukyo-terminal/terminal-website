@@ -1,19 +1,18 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { ArrowLeft } from 'lucide-react';
-
-import ReviewForm from './_components/review-form';
+import BackLink from '@/components/elements/back-link';
 import { FieldDiff, TextDiff } from '@/components/elements/text-diff';
 import { ORGANIZATION_ERROR, getCurrentAccount, requirePermission } from '@/lib/auth';
 import { loadOrganization } from '@/lib/organization';
+import { formatDateTime } from '@/utils/date';
 import { PostReviewError, selectReviewDetail, submitReview } from '@/utils/post-review';
 import { REVIEW_ACTION_LABELS, REVIEW_STAGE_LABELS, isActiveReviewStatus } from '@/utils/review';
 
+import ReviewForm from './_components/review-form';
 import { ReviewProgress, ReviewStatusBadge } from '../_components/review-status';
 import MarkdownPreview from '../../posts/[postId]/_components/markdown-preview';
 import { PrivateBadge } from '../../posts/_components/post-status-badge';
-import { formatDateTime } from '../../posts/_lib/date-format';
 
 import type { JSX } from 'react';
 import type { ReviewAction } from '@/utils/review';
@@ -85,13 +84,7 @@ export default async function ReviewDetailPage({
   return (
     <div className="mx-auto flex flex-col gap-6 px-4 py-12">
       <div className="flex flex-col gap-3">
-        <Link
-          href="/admin/control/reviews"
-          className="inline-flex items-center gap-1 self-start text-sm text-gray-400 hover:text-emerald-400"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          レビュー
-        </Link>
+        <BackLink href="/admin/control/reviews">レビュー</BackLink>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className="min-w-0 text-2xl break-words">{review.postTitle}</h1>
           <ReviewStatusBadge status={review.status} />

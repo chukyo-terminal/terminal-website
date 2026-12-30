@@ -2,7 +2,7 @@
  * お問い合わせの入力用 URL のメールと Cookie に関する処理（サーバーでのみ使用する）。
  */
 
-import { formatDateTime } from '@/app/admin/control/posts/_lib/date-format';
+import { formatDateTime } from '@/utils/date';
 import { SENDER_ORGANIZATION_NAME } from '@/app/admin/control/contact/_lib/reply-mail';
 
 
