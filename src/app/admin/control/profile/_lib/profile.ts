@@ -24,3 +24,16 @@ export const ProfileFormSchema = z.object({
  * プロフィールの編集フォームの入力値。
  */
 export type ProfileFormValues = z.input<typeof ProfileFormSchema>;
+
+
+/**
+ * 自己紹介を設定している会員。
+ */
+export type MemberBio = {
+  /** ユーザーID */
+  id: number;
+  name: string;
+  bio: string;
+  /** プロフィールページが公開されている（公開されている記事がある）かどうか */
+  isPublic: boolean;
+};
