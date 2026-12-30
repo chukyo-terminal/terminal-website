@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { FiraCode } from '@/styles/font';
-import { isChristmas } from '@/utils/date';
+import { findSeasonalCommand } from '@/utils/seasonal-command';
 
 import type { JSX } from 'react';
 
@@ -74,11 +74,6 @@ const logMessages: BaseLogMessage[] = [
   { msg: 'System ready.', type: 'success' },
   { msg: 'Welcome to Chukyo University Terminal\'s website.', type: 'success' },
 ];
-
-/**
- * クリスマス限定の隠しコマンド（トップページのプロンプトで実行できる）の手がかり。
- */
-const CHRISTMAS_LOG_MESSAGE: BaseLogMessage = { msg: 'cron: 0 0 24,25 12 * guest ./xmas.sh', type: 'success' };
 
 
 const secureRandom = (): number => {
@@ -214,8 +209,14 @@ function BootSequence({ onFinish }: { onFinish: () => void }): JSX.Element {
     let logIndex = 0;
     let hasForcedAprilFirstError = false;
     const todayIsAprilFirst = isAprilFirst();
-    const bootMessages = isChristmas(new Date())
-      ? [...logMessages.slice(0, -2), CHRISTMAS_LOG_MESSAGE, ...logMessages.slice(-2)]
+    // 期間限定の隠しコマンドの手がかりを混ぜる
+    const seasonal = findSeasonalCommand(new Date());
+    const bootMessages: BaseLogMessage[] = seasonal
+      ? [
+        ...logMessages.slice(0, -2),
+        { msg: `cron: ${seasonal.schedule} guest ${seasonal.command}`, type: 'success' },
+        ...logMessages.slice(-2),
+      ]
       : logMessages;
 
     const isAlertTiming = (index: number): boolean => index > 2 && index < bootMessages.length - 2;

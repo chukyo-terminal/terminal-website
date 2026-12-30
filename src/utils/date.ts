@@ -120,3 +120,21 @@ export function isChristmas(date: Date): boolean {
   const jst = new Date(date.getTime() + JST_OFFSET);
   return jst.getUTCMonth() === 11 && [24, 25].includes(jst.getUTCDate());
 }
+
+
+/**
+ * 日本標準時で年越し（12月31日・1月1日）かどうかを判定する。
+ */
+export function isYearTurn(date: Date): boolean {
+  const jst = new Date(date.getTime() + JST_OFFSET);
+  return (jst.getUTCMonth() === 11 && jst.getUTCDate() === 31) || (jst.getUTCMonth() === 0 && jst.getUTCDate() === 1);
+}
+
+
+/**
+ * 年越しの期間（12月31日・1月1日）の日時から、その年越しで迎える元日の 0:00（日本標準時）を返す。
+ */
+export function getNewYear(date: Date): Date {
+  const nextDay = new Date(date.getTime() + JST_OFFSET + 24 * 60 * 60 * 1000);
+  return new Date(Date.UTC(nextDay.getUTCFullYear(), 0, 1) - JST_OFFSET);
+}
