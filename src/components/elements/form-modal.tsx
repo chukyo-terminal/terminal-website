@@ -52,7 +52,7 @@ export default function FormModal({
   children,
 }: {
   title: string;
-  size?: 'md' | 'lg';
+  size?: 'md' | 'lg' | 'xl';
   /** 送信ボタンの表示名（送信できない場合は `null`。送信ボタンを表示しない） */
   submitLabel: string | null;
   tone: keyof typeof SUBMIT_CLASS_NAMES;

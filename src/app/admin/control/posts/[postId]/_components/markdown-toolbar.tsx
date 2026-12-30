@@ -7,9 +7,11 @@ import { Fragment } from 'react';
 import { redo, undo } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
 import {
-  ArrowDownUp, Bold, Code, Columns2, Eye, Heading2, Heading3, ImageIcon, ImagePlus, Italic, Keyboard, LinkIcon, List,
-  ListOrdered, Maximize2, Minimize2, Minus, PenLine, Redo2, Search, SquareCode, Strikethrough, Table, TextQuote, Undo2,
+  ArrowDownUp, Bold, Code, Heading2, Heading3, ImageIcon, ImagePlus, Italic, Keyboard, LinkIcon, List, ListOrdered,
+  Maximize2, Minimize2, Minus, Redo2, Search, SquareCode, Strikethrough, Table, TextQuote, Undo2,
 } from 'lucide-react';
+
+import { ToolbarButton, ViewModeSwitch } from '@/components/elements/view-mode-switch';
 
 import {
   insertCodeBlock, insertHorizontalRule, insertImage, insertLink, insertTable, toggleBlockquote, toggleBold,
@@ -19,13 +21,8 @@ import { SHORTCUT_KEYS, formatShortcut, useIsApplePlatform } from '../_lib/short
 
 import type { LucideIcon } from 'lucide-react';
 import type { JSX } from 'react';
+import type { ViewMode } from '@/components/elements/view-mode-switch';
 import type { MarkdownCommand } from '../_lib/markdown-commands';
-
-
-/**
- * 表示モード（`edit`: エディタのみ、`split`: エディタとプレビューを並べて表示、`preview`: プレビューのみ）。
- */
-export type ViewMode = 'edit' | 'split' | 'preview';
 
 
 /**
@@ -79,64 +76,6 @@ const COMMAND_GROUPS: readonly (readonly CommandItem[])[] = [
     { label: '検索・置換', icon: Search, command: (view) => openSearchPanel(view), shortcut: SHORTCUT_KEYS.search },
   ],
 ];
-
-
-/**
- * 表示モードの切り替えボタン。
- */
-const VIEW_MODE_ITEMS: readonly { mode: ViewMode; label: string; icon: LucideIcon; displayClassName: string }[] = [
-  { mode: 'edit', label: 'エディタのみ表示', icon: PenLine, displayClassName: 'inline-flex' },
-  // 画面幅が狭い場合は並べて表示できないため、ボタンを表示しない
-  { mode: 'split', label: 'エディタとプレビューを並べて表示', icon: Columns2, displayClassName: 'hidden md:inline-flex' },
-  { mode: 'preview', label: 'プレビューのみ表示', icon: Eye, displayClassName: 'inline-flex' },
-];
-
-
-/**
- * ツールバーのボタン。
- *
- * @param properties - プロパティ
- * @returns ボタン
- */
-function ToolbarButton({
-  label,
-  icon: Icon,
-  onClick,
-  disabled = false,
-  isPressed,
-  displayClassName = 'inline-flex',
-}: {
-  label: string;
-  icon: LucideIcon;
-  onClick: () => void;
-  disabled?: boolean;
-  /** 切り替えボタンの場合の状態 */
-  isPressed?: boolean;
-  /** 表示方法（`display`）を指定するクラス */
-  displayClassName?: string;
-}): JSX.Element {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      aria-pressed={isPressed}
-      disabled={disabled}
-      // エディタのフォーカスと選択範囲を維持するため、クリックでフォーカスを移さない
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
-      className={
-        `${displayClassName} h-8 w-8 shrink-0 items-center justify-center rounded transition-colors `
-        + 'disabled:cursor-not-allowed disabled:opacity-40 '
-        + (isPressed
-          ? 'bg-emerald-500/20 text-emerald-300'
-          : 'text-gray-300 enabled:hover:bg-gray-700 enabled:hover:text-white')
-      }
-    >
-      <Icon className="h-4 w-4" aria-hidden />
-    </button>
-  );
-}
 
 
 type MarkdownToolbarProperties = {
@@ -209,18 +148,7 @@ export default function MarkdownToolbar({
         ))}
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
-        <div role="group" aria-label="表示モード" className="flex gap-0.5 rounded-md bg-gray-900/60 p-0.5">
-          {VIEW_MODE_ITEMS.map((item) => (
-            <ToolbarButton
-              key={item.mode}
-              label={item.label}
-              icon={item.icon}
-              isPressed={viewMode === item.mode}
-              displayClassName={item.displayClassName}
-              onClick={() => onViewModeChange(item.mode)}
-            />
-          ))}
-        </div>
+        <ViewModeSwitch viewMode={viewMode} onChange={onViewModeChange} />
         <ToolbarButton
           label="エディタとプレビューのスクロールを同期"
           icon={ArrowDownUp}

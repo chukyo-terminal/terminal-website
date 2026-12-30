@@ -43,7 +43,7 @@ export const usersTable = pgTable(
     name: text().notNull(),
     /** 表示名 */
     displayName: text('display_name'),
-    /** 自己紹介（著者のプロフィールページに表示する。設定していない場合は `null`） */
+    /** 自己紹介（Markdown形式。著者のプロフィールページに表示する。設定していない場合は `null`） */
     bio: text(),
     /** メールアドレス */
     email: varchar({ length: 254 }),

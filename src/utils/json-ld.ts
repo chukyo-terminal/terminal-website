@@ -59,7 +59,7 @@ export type ProfilePageSource = {
   /** ページのパス */
   path: string;
   name: string;
-  /** 自己紹介 */
+  /** 自己紹介（プレーンテキスト） */
   bio: string | null;
   /** 著者のアカウントの URL */
   profileUrls: string[];

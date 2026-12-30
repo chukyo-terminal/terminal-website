@@ -9,6 +9,7 @@ import { Pen, Trash2 } from 'lucide-react';
 import FormModal, { DeleteModal } from '@/components/elements/form-modal';
 import IconButton from '@/components/elements/icon-button';
 import NewTabLink from '@/components/elements/new-tab-link';
+import { toBioText } from '@/lib/markdown-it';
 import { getAuthorPath } from '@/utils/author';
 import { useSubmission } from '@/utils/use-submission';
 
@@ -47,7 +48,7 @@ function ProfileFormModal({ member, onSubmit, onClose }: {
   return (
     <FormModal
       title={`${member.name}のプロフィール`}
-      size="lg"
+      size="xl"
       submitLabel="保存"
       tone="save"
       isSubmitting={isSubmitting}
@@ -145,7 +146,7 @@ export default function MemberProfileManager({ initialMembers, onUpdate }: {
                   )}
                 </div>
                 {member.bio && (
-                  <p className="line-clamp-3 whitespace-pre-wrap wrap-anywhere text-sm text-gray-400">{member.bio}</p>
+                  <p className="line-clamp-3 wrap-anywhere text-sm text-gray-400">{toBioText(member.bio)}</p>
                 )}
               </div>
               <div className="flex shrink-0 gap-1">

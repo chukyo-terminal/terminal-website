@@ -8,10 +8,12 @@ import JsonLd from '@/components/elements/json-ld';
 import NewTabLink from '@/components/elements/new-tab-link';
 import PostCard from '@/components/elements/post-card';
 import SectionHeading from '@/components/elements/section-heading';
+import { bioMarkdownIt, toBioText } from '@/lib/markdown-it';
 import { getAuthorPath } from '@/utils/author';
 import { toBreadcrumbList, toProfilePage, SITE_TITLE } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 import { toSocialLinks } from '@/utils/social-account';
+import '@/styles/markdown.css';
 
 import { findAuthor } from './_lib/author';
 
@@ -34,7 +36,7 @@ export async function generateMetadata({ params }: PageProperties): Promise<Meta
   }
   return {
     title: `${author.name} | ${SITE_TITLE}`,
-    description: author.bio?.replaceAll(/\s+/g, ' ') ?? `${author.name}のプロフィールと投稿記事の一覧ページ`,
+    description: (author.bio && toBioText(author.bio)) || `${author.name}のプロフィールと投稿記事の一覧ページ`,
   };
 }
 
@@ -63,7 +65,7 @@ export default async function AuthorPage({ params }: PageProperties): Promise<JS
             toProfilePage(siteUrl, {
               path,
               name: author.name,
-              bio: author.bio,
+              bio: author.bio && toBioText(author.bio),
               profileUrls: socialLinks.map(({ url }) => url),
             }),
             toBreadcrumbList(siteUrl, [
@@ -76,7 +78,11 @@ export default async function AuthorPage({ params }: PageProperties): Promise<JS
       <SectionHeading icon={UserRound} level="h1">{author.name}</SectionHeading>
 
       {author.bio && (
-        <p className="max-w-3xl whitespace-pre-wrap wrap-anywhere leading-relaxed text-gray-300">{author.bio}</p>
+        <div
+          className="markdown-body max-w-3xl text-gray-300"
+          // HTML を使用できない設定で変換するため、無害化は不要
+          dangerouslySetInnerHTML={{ __html: bioMarkdownIt.render(author.bio) }}
+        />
       )}
 
       {socialLinks.length > 0 && (

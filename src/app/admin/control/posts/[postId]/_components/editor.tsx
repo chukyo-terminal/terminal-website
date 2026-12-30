@@ -20,6 +20,7 @@ import { ACTION_BUTTON_CLASS_NAME, INPUT_CLASS_NAME } from '@/styles/class-names
 import { formatDateTime } from '@/utils/date';
 import { MAX_IMAGE_FILES_PER_UPLOAD, toImageMarkdown, uploadImageFiles, validateImageFile } from '@/utils/images';
 import { isActiveReviewStatus } from '@/utils/review';
+import { useMediaQuery } from '@/utils/use-media-query';
 
 import HistoryDialog from './history-dialog';
 import ImagePickerDialog from './image-picker-dialog';
@@ -39,14 +40,13 @@ import {
 } from '../_lib/post-form';
 import { getEditorScrollPosition } from '../_lib/scroll-sync';
 import { SHORTCUT_KEYS, formatShortcut, useIsApplePlatform } from '../_lib/shortcuts';
-import { useMediaQuery } from '../_lib/use-media-query';
 
 import type { JSX, MouseEvent, ReactNode } from 'react';
 import type { CursorInfo } from './markdown-editor';
 import type { MarkdownPreviewHandle } from './markdown-preview';
-import type { ViewMode } from './markdown-toolbar';
 import type { MarkdownCommand } from '../_lib/markdown-commands';
 import type { PostFormValues, PostStatus, PublishResult, SaveResult, TagOption } from '../_lib/post-form';
+import type { ViewMode } from '@/components/elements/view-mode-switch';
 import type { ManagedImage, UploadImageAction } from '@/utils/images';
 import type { ShareLink, ShareLinkDuration } from '@/utils/post-share';
 import type { PostVersion } from '@/utils/post-versions';

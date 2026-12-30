@@ -2,7 +2,8 @@
 
 import { INPUT_CLASS_NAME } from '@/styles/class-names';
 
-import { BIO_MAX_LENGTH, DISPLAY_NAME_MAX_LENGTH } from '../_lib/profile';
+import BioField from './bio-field';
+import { DISPLAY_NAME_MAX_LENGTH } from '../_lib/profile';
 
 import type { JSX } from 'react';
 import type { ProfileFormValues } from '../_lib/profile';
@@ -37,19 +38,7 @@ export default function ProfileFields({ name, values, disabled, onChange }: {
           className={INPUT_CLASS_NAME}
         />
       </label>
-      <label className="flex flex-col gap-1">
-        <span className="text-sm font-medium">自己紹介</span>
-        <textarea
-          name="bio"
-          value={values.bio}
-          rows={6}
-          maxLength={BIO_MAX_LENGTH}
-          disabled={disabled}
-          onChange={(event) => onChange({ ...values, bio: event.target.value })}
-          className={`${INPUT_CLASS_NAME} resize-y leading-relaxed`}
-        />
-        <span className="self-end text-xs tabular-nums text-gray-400">{values.bio.length} / {BIO_MAX_LENGTH}</span>
-      </label>
+      <BioField value={values.bio} disabled={disabled} onChange={(bio) => onChange({ ...values, bio })} />
     </>
   );
 }

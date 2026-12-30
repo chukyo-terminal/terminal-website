@@ -87,3 +87,41 @@ const externalLinkPlugin = (md: MarkdownItInstance): void => {
  * 回答は公開ページと管理画面のプレビューの両方で表示するため、HTML は使用できないようにする。
  */
 export const faqMarkdownIt = new MarkdownIt({ ...markdownItOptions, html: false }).use(externalLinkPlugin);
+
+
+/**
+ * 著者の自己紹介の Markdown を HTML に変換するためのインスタンス。
+ *
+ * 会員がレビューを通さずに公開できるため、スクリプトなどを埋め込めないよう、HTML は使用できないようにする
+ * （`javascript:` などのリンクは、markdown-it が既定で無効にする）。改行は、そのまま反映する。
+ */
+export const bioMarkdownIt = new MarkdownIt({ ...markdownItOptions, html: false, breaks: true })
+  .use(externalLinkPlugin);
+
+
+/**
+ * Markdown のトークン列から、記法を除いた文章を取り出す。
+ *
+ * @param tokens - `parse()` で得たトークン列
+ * @returns 文章（段落などの区切りは空白にする）
+ */
+function extractText(tokens: Token[]): string {
+  return tokens.map((token) => {
+    if (token.type === 'softbreak' || token.type === 'hardbreak') {
+      return ' ';
+    }
+    const text = token.children ? extractText(token.children) : token.content;
+    return token.type === 'inline' ? `${text} ` : text;
+  }).join('');
+}
+
+
+/**
+ * 自己紹介の Markdown を、1行のプレーンテキストに変換する（検索エンジン向けの説明や、一覧での表示に使う）。
+ *
+ * @param bio - 自己紹介（Markdown形式）
+ * @returns 記法を除き、空白をまとめた文章
+ */
+export function toBioText(bio: string): string {
+  return extractText(bioMarkdownIt.parse(bio, {})).replaceAll(/\s+/g, ' ').trim();
+}

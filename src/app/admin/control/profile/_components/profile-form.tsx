@@ -76,7 +76,7 @@ export default function ProfileForm({ name, initialValues, onSave }: {
         event.preventDefault();
         void save();
       }}
-      className="flex max-w-2xl flex-col gap-4"
+      className="flex flex-col gap-4"
     >
       <ProfileFields
         name={name}
