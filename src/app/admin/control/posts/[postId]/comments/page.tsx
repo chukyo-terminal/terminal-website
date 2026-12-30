@@ -45,7 +45,7 @@ async function runCommentAction(
   operation: () => Promise<void>,
   fallback: string,
 ): Promise<ActionResult<ManagedComment[]>> {
-  const permissionError = await checkPermission('user');
+  const permissionError = await checkPermission('admin');
   if (permissionError) {
     return { ok: false, error: permissionError };
   }
@@ -67,7 +67,7 @@ export default async function PostCommentsPage({
 }: {
   params: Promise<{ postId: string }>;
 }): Promise<JSX.Element> {
-  await requirePermission('user');
+  await requirePermission('admin');
   const { postId: postIdParameter } = await params;
   const postId = Number(postIdParameter);
   const isValidPostId = /^\d+$/.test(postIdParameter) && Number.isSafeInteger(postId);

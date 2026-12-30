@@ -96,12 +96,12 @@ function isValidId(id: unknown): id is number {
 
 
 export default async function TagsControlPage(): Promise<JSX.Element> {
-  await requirePermission('user');
+  await requirePermission('admin');
   const tags = await selectTags();
 
   async function createTag(values: TagFormValues): Promise<ActionResult<ManagedTag>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -132,7 +132,7 @@ export default async function TagsControlPage(): Promise<JSX.Element> {
 
   async function updateTag(id: number, values: TagFormValues): Promise<ActionResult<ManagedTag>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -170,7 +170,7 @@ export default async function TagsControlPage(): Promise<JSX.Element> {
 
   async function deleteTag(id: number): Promise<ActionResult> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -189,7 +189,7 @@ export default async function TagsControlPage(): Promise<JSX.Element> {
 
   async function mergeTag(sourceId: number, targetId: number): Promise<ActionResult<ManagedTag>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }

@@ -1,8 +1,10 @@
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 
 import { getContactStatus } from './contact';
 import { contactRepliesTable, contactsTable, usersTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
+import { getAdministratorIds, loadOrganization } from '@/lib/organization';
+import { CURRENT_MEMBERSHIP_STATUSES } from '@/utils/membership';
 
 import type { ContactDetail, ContactListItem, ContactMessage, StaffUser } from './contact';
 
@@ -23,16 +25,21 @@ const toStaffName = (user: { name: string; displayName: string | null }): string
 
 
 /**
- * 担当者に割り当てられる管理者（有効なユーザー）を取得する。
+ * 担当者に割り当てられる管理者（LDAP の役員とサイト運用部署の会員のうち、このサイトにユーザーがいるもの）を取得する。
  *
  * @param executor - クエリを実行するオブジェクト
  * @returns ID順に並べた管理者
+ * @throws 組織の情報を LDAP から取得できない場合
  */
 export async function selectStaffUsers(executor: Executor = db): Promise<StaffUser[]> {
+  const administratorIds = getAdministratorIds(await loadOrganization());
   const rows = await executor
     .select({ id: usersTable.id, name: usersTable.name, displayName: usersTable.displayName })
     .from(usersTable)
-    .where(eq(usersTable.isActive, true))
+    .where(and(
+      inArray(usersTable.memberId, [...administratorIds]),
+      inArray(usersTable.membershipStatus, CURRENT_MEMBERSHIP_STATUSES),
+    ))
     .orderBy(asc(usersTable.id));
   return rows.map((row) => ({ id: row.id, name: toStaffName(row) }));
 }

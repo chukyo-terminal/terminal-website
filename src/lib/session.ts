@@ -10,20 +10,6 @@ declare module 'next-auth/jwt' {
   interface JWT {
     /** ユーザーID。Kerberos でログインしたトークンにだけ含まれる（以前の Google でのログインのトークンにはない） */
     userId?: number;
-    mode?: 'user' | 'root';
-    isSudoer?: boolean;
-  }
-}
-
-
-// NextAuthのセッションにmode, isSudoerを追加するための型定義
-// WARNING: この値をアクセス制限に使用しないこと
-declare module 'next-auth' {
-  interface Session {
-    user: {
-      mode?: 'user' | 'root';
-      isSudoer?: boolean;
-    };
   }
 }
 
@@ -45,13 +31,7 @@ export const SESSION_MAX_AGE = 4 * 60 * 60; // 4時間
 export async function startSession(account: Account): Promise<void> {
   const isSecure = process.env.NEXTAUTH_URL?.startsWith('https://') ?? false;
   const value = await encode({
-    token: {
-      sub: String(account.id),
-      name: account.name,
-      userId: account.id,
-      mode: 'user',
-      isSudoer: account.isSudoer,
-    },
+    token: { sub: String(account.id), name: account.name, userId: account.id },
     secret: process.env.NEXTAUTH_SECRET!,
     maxAge: SESSION_MAX_AGE,
   });

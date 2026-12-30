@@ -6,15 +6,25 @@ import { useRouter } from 'next/navigation';
 import type { JSX } from 'react';
 import type { ActionResult } from '@/types';
 
+/**
+ * 新規投稿の入力欄。
+ *
+ * @param properties - プロパティ
+ * @returns 入力欄
+ */
 export default function NewPostForm({
-  users,
+  currentUserId,
+  authors,
   onCreate,
 }: {
-  users: { id: number; name: string; displayName: string | null }[];
+  /** ログインしているユーザーのID（著者の既定値） */
+  currentUserId: number;
+  /** 著者として選べるユーザー（自分以外を著者にできない場合は空の配列） */
+  authors: { id: number; name: string; displayName: string | null }[];
   onCreate: (authorId: number, slug: string, title: string) => Promise<ActionResult<number>>;
 }): JSX.Element {
   const router = useRouter();
-  const [authorId, setAuthorId] = useState<number>(0);
+  const [authorId, setAuthorId] = useState<number>(currentUserId);
   const [slug, setSlug] = useState<string>('');
   const [title, setTitle] = useState<string>('');
   const [isCreating, setIsCreating] = useState<boolean>(false);
@@ -26,28 +36,36 @@ export default function NewPostForm({
         e.preventDefault();
         setIsCreating(true);
         setError(null);
-        const result = await onCreate(authorId, slug, title);
-        setIsCreating(false);
-        if (!result.ok) {
-          setError(result.error);
-          return;
+        try {
+          const result = await onCreate(authorId, slug, title);
+          if (!result.ok) {
+            setError(result.error);
+            return;
+          }
+          router.push(`./${result.data}`);
+        } catch (e) {
+          console.error('Failed to create post:', e);
+          setError('作成できませんでした。通信状況を確認してください。');
+        } finally {
+          setIsCreating(false);
         }
-        router.push(`./${result.data}`);
       }}
       className="flex flex-col gap-4 py-4"
     >
-      <select
-        value={authorId}
-        onChange={(e) => setAuthorId(Number(e.target.value))}
-        className="border p-2"
-      >
-        <option value={0}>著者を選択</option>
-        {users.map((user) => (
-          <option key={user.id} value={user.id} className="bg-gray-700">
-            {`${user.name}${user.displayName ? ` (${user.displayName})` : ''}`}
-          </option>
-        ))}
-      </select>
+      {authors.length > 0 && (
+        <select
+          aria-label="著者"
+          value={authorId}
+          onChange={(e) => setAuthorId(Number(e.target.value))}
+          className="border p-2"
+        >
+          {authors.map((user) => (
+            <option key={user.id} value={user.id} className="bg-gray-700">
+              {`${user.name}${user.displayName ? ` (${user.displayName})` : ''}`}
+            </option>
+          ))}
+        </select>
+      )}
       <input
         type="text"
         value={slug}

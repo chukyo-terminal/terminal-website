@@ -40,6 +40,14 @@ const MEMBER_ATTRIBUTES = ['uid', 'cn', 'cn;lang-ja', 'mail', 'schacPersonalUniq
 
 
 /**
+ * 組織（部署・役職・グループ）のエントリから読み取る属性。
+ */
+const ORGANIZATION_ATTRIBUTES = [
+  'objectClass', 'ou', 'ou;lang-ja', 'cn', 'cn;lang-ja', 'roleOccupant', 'deputyOfRole', 'superiorRole', 'member',
+];
+
+
+/**
  * LDAP の会員。
  */
 export type LdapMember = {
@@ -53,6 +61,28 @@ export type LdapMember = {
   email: string | null;
   /** 在籍状況（`cutMembershipStatus`。小文字） */
   membershipStatus: string | null;
+};
+
+
+/**
+ * LDAP の組織（`ou=organization` 以下）のエントリ。DN は基点からの相対 DN で、`normalizeDn` で揃えたもの。
+ */
+export type LdapOrganizationEntry = {
+  dn: string;
+  /** エントリの種類（部署・役職・グループ） */
+  type: 'department' | 'role' | 'group';
+  /** 名前（日本語の名前がない場合は、言語の指定がない名前） */
+  name: string;
+  /** 役職の在任者の会員ID */
+  occupantIds: string[];
+  /** 代理元の役職の DN */
+  deputyOf: string[];
+  /** 上位の役職の DN */
+  superiors: string[];
+  /** グループのメンバーのうち、会員の会員ID */
+  memberIds: string[];
+  /** グループのメンバーのうち、会員以外（役職など）の DN */
+  memberDns: string[];
 };
 
 
@@ -154,13 +184,13 @@ function toMember(entry: Entry): LdapMember | null {
 
 
 /**
- * 会員を LDAP で検索する。
+ * サービスアカウントで LDAP に接続し、処理を行う。
  *
- * @param condition - 会員を絞り込む検索フィルター（省略した場合はすべての会員）
- * @returns 見つかった会員
- * @throws LDAP の接続設定がされていない場合や、検索に失敗した場合
+ * @param operation - 接続を使う処理。基点の DN を受け取る
+ * @returns 処理の結果
+ * @throws LDAP の接続設定がされていない場合や、接続に失敗した場合
  */
-async function searchMembers(condition = ''): Promise<LdapMember[]> {
+async function withClient<T>(operation: (client: Client, baseDn: string) => Promise<T>): Promise<T> {
   const config = getLdapConfig();
   if (!config) {
     throw new Error('LDAP is not configured. Set LDAP_URL, LDAP_USERNAME and LDAP_PASSWORD.');
@@ -173,16 +203,30 @@ async function searchMembers(condition = ''): Promise<LdapMember[]> {
   });
   try {
     await client.bind(config.bindDn, config.password);
-    const { searchEntries } = await client.search(`ou=people,${config.baseDn}`, {
+    return await operation(client, config.baseDn);
+  } finally {
+    await client.unbind().catch(() => {});
+  }
+}
+
+
+/**
+ * 会員を LDAP で検索する。
+ *
+ * @param condition - 会員を絞り込む検索フィルター（省略した場合はすべての会員）
+ * @returns 見つかった会員
+ * @throws LDAP の接続設定がされていない場合や、検索に失敗した場合
+ */
+async function searchMembers(condition = ''): Promise<LdapMember[]> {
+  return await withClient(async (client, baseDn) => {
+    const { searchEntries } = await client.search(`ou=people,${baseDn}`, {
       scope: 'one',
       filter: `(&(objectClass=inetOrgPerson)${condition})`,
       attributes: MEMBER_ATTRIBUTES,
       paged: true,
     });
     return searchEntries.map((entry) => toMember(entry)).filter((member) => member !== null);
-  } finally {
-    await client.unbind().catch(() => {});
-  }
+  });
 }
 
 
@@ -212,4 +256,117 @@ export async function findMemberByPrincipal(principal: string): Promise<LdapMemb
     throw new Error('Multiple LDAP members have the same Kerberos principal.');
   }
   return members.at(0) ?? null;
+}
+
+
+/**
+ * DN を比較できる形に揃える（大文字小文字と、区切りの周りの空白の違いをなくす）。
+ *
+ * @param dn - DN
+ * @returns 揃えた DN
+ */
+export function normalizeDn(dn: string): string {
+  // 値に含まれるカンマ（`\,`）では区切らない
+  return dn
+    .split(/(?<!\\),/)
+    .map((rdn) => rdn.split('=').map((part) => part.trim()).join('=').toLowerCase())
+    .join(',');
+}
+
+
+/**
+ * DN を、基点からの相対 DN（`normalizeDn` で揃えたもの）にする。
+ *
+ * @param dn - DN
+ * @param baseDn - 基点の DN
+ * @returns 相対 DN（基点の配下でない場合は、揃えただけの DN）
+ */
+function toRelativeDn(dn: string, baseDn: string): string {
+  const normalized = normalizeDn(dn);
+  const suffix = `,${normalizeDn(baseDn)}`;
+  return normalized.endsWith(suffix) ? normalized.slice(0, -suffix.length) : normalized;
+}
+
+
+/**
+ * 会員の DN（基点からの相対 DN）から会員IDを取り出す。
+ *
+ * @param dn - 相対 DN
+ * @returns 会員ID。会員の DN でない場合は `null`
+ */
+function getMemberIdFromDn(dn: string): string | null {
+  return /^uid=([^,]+),ou=people$/.exec(dn)?.[1] ?? null;
+}
+
+
+/**
+ * DN（基点からの相対 DN）のうち、会員のものを会員IDにする。
+ *
+ * @param dns - 相対 DN
+ * @returns 会員ID（会員以外の DN は含まない）
+ */
+function toMemberIds(dns: string[]): string[] {
+  return dns.map((dn) => getMemberIdFromDn(dn)).filter((id) => id !== null);
+}
+
+
+/**
+ * 組織のエントリの種類を判定する。
+ *
+ * @param entry - LDAP のエントリ
+ * @returns 種類。部署・役職・グループのいずれでもない場合は `null`
+ */
+function getOrganizationEntryType(entry: Entry): LdapOrganizationEntry['type'] | null {
+  const objectClasses = new Set(getValues(entry, 'objectClass').map((value) => value.toLowerCase()));
+  if (objectClasses.has('organizationalunit')) {
+    return 'department';
+  }
+  if (objectClasses.has('organizationalrole')) {
+    return 'role';
+  }
+  return objectClasses.has('groupofnames') ? 'group' : null;
+}
+
+
+/**
+ * 組織の部署・役職・グループを取得する。
+ *
+ * @returns 組織のエントリ
+ * @throws LDAP から取得できない場合や、組織を読み取る権限がない場合
+ */
+export async function fetchOrganizationEntries(): Promise<LdapOrganizationEntry[]> {
+  const entries = await withClient(async (client, baseDn) => {
+    const { searchEntries } = await client.search(`ou=organization,${baseDn}`, {
+      scope: 'sub',
+      filter: '(|(objectClass=organizationalUnit)(objectClass=organizationalRole)(objectClass=groupOfNames))',
+      attributes: ORGANIZATION_ATTRIBUTES,
+      paged: true,
+    });
+    return searchEntries.map((entry): LdapOrganizationEntry | null => {
+      const type = getOrganizationEntryType(entry);
+      if (!type) {
+        return null;
+      }
+      const nameAttribute = type === 'department' ? 'ou' : 'cn';
+      const getDns = (attribute: string): string[] => (
+        getValues(entry, attribute).map((dn) => toRelativeDn(dn, baseDn))
+      );
+      const members = getDns('member');
+      return {
+        dn: toRelativeDn(entry.dn, baseDn),
+        type,
+        name: getValues(entry, `${nameAttribute};lang-ja`).at(0) ?? getValues(entry, nameAttribute).at(0) ?? '',
+        occupantIds: toMemberIds(getDns('roleOccupant')),
+        deputyOf: getDns('deputyOfRole'),
+        superiors: getDns('superiorRole'),
+        memberIds: toMemberIds(members),
+        memberDns: members.filter((dn) => getMemberIdFromDn(dn) === null),
+      };
+    }).filter((entry) => entry !== null);
+  });
+  if (entries.length === 0) {
+    // 読み取りの権限がない場合も、エラーではなく0件になる
+    throw new Error('No organization entries are readable in LDAP.');
+  }
+  return entries;
 }

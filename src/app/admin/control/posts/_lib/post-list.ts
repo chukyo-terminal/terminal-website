@@ -1,4 +1,5 @@
 import type { PostStatus } from './post-status';
+import type { ReviewStatus } from '@/utils/review';
 
 
 /**
@@ -22,6 +23,8 @@ export type PostListItem = {
   firstPublishedAt: Date | null;
   /** 最新の版の公開予約日時（予約していない場合は `null`） */
   scheduledPublishAt: Date | null;
+  /** 最新の版に対するレビューの状態（審査中でも承認済みでもない場合や、公開済みの場合は `null`） */
+  reviewStatus: ReviewStatus | null;
   /** 訪問者のコメント数（非表示にしたコメントを含む） */
   commentCount: number;
   /** 返信していない（非表示にしていない）コメント数 */

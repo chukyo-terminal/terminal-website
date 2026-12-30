@@ -1,12 +1,13 @@
 import { and, asc, desc, eq, isNull, isNotNull, sql, ne } from 'drizzle-orm';
 import {
   bigint, boolean, char, check, customType, date, foreignKey, index, integer,
-  pgEnum, pgTable, pgView, primaryKey, text, timestamp, unique, uuid, varchar,
+  pgTable, pgView, primaryKey, text, timestamp, unique, uniqueIndex, uuid, varchar,
 } from 'drizzle-orm/pg-core';
 
 import { as } from '@/lib/drizzle';
 
 import type { ImageMimeType } from '@/utils/images';
+import type { ReviewAction, ReviewRoute, ReviewStage, ReviewStatus } from '@/utils/review';
 
 
 /**
@@ -18,24 +19,14 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
 
 
 /**
- * ロールを定義する列挙型
- */
-export const roleEnum = pgEnum('ROLE', [
-  'ADMIN',
-  'REVIEWER',
-  'CONTRIBUTOR',
-]);
-
-
-/**
  * ユーザー情報テーブル
  *
- * LDAP（cut-auth）の会員のうち、管理画面を利用するユーザーを保存する。会員の情報（会員ID・CU_ID・氏名・メールアドレス・在籍状況）は
- * LDAP の写しで、ログイン時と定期的な同期で上書きする。表示名・ロール・有効性フラグは、このサイトで管理する。
+ * LDAP（cut-auth）の会員のうち、管理画面を利用するユーザーを保存する（初めてログインしたときに追加する）。会員の情報（会員ID・CU_ID・氏名・メールアドレス・在籍状況）は
+ * LDAP の写しで、ログイン時と定期的な同期で上書きする。表示名だけは、このサイトで管理する。
  * 他のテーブルからは、LDAP の会員IDではなく `id` で参照する（LDAP から会員がいなくなっても、投稿などを残すため）。
  *
- * 通常削除は行わず、`isActive` フラグを切り替えることでユーザーの有効/無効を管理する。
- * もしユーザーを物理削除すると、関連する投稿などが全て失われたり、そのユーザーのみがレビューを行なった投稿が非公開になったりする可能性がある。
+ * 管理画面を利用できるかどうかは在籍状況で、権限は LDAP の役職と所属で決まるため、このテーブルには保存しない。
+ * もしユーザーを物理削除すると、関連する投稿などが全て失われる。
  */
 export const usersTable = pgTable(
   'users',
@@ -44,8 +35,8 @@ export const usersTable = pgTable(
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
     /** LDAP の会員ID（`uid`。会員と対応付ける前は `null`） */
     memberId: varchar('member_id', { length: 64 }).unique(),
-    /** CU_ID */
-    cuId: char('cu_id', { length: 7 }).notNull().unique(),
+    /** CU_ID（LDAP に登録されていない場合や、ほかのユーザーと重複する場合は `null`） */
+    cuId: char('cu_id', { length: 7 }).unique(),
     /** 氏名 */
     name: text().notNull(),
     /** 表示名 */
@@ -56,10 +47,6 @@ export const usersTable = pgTable(
     membershipStatus: text('membership_status'),
     /** 最後に LDAP と同期した日時 */
     syncedAt: timestamp('synced_at', { mode: 'date', precision: 3, withTimezone: true }),
-    /** ロール */
-    roles: roleEnum('roles').array().notNull().default([]),
-    /** 有効性フラグ */
-    isActive: boolean('is_active').notNull().default(true),
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
     /** 更新日時 */
@@ -69,22 +56,6 @@ export const usersTable = pgTable(
     check('valid_cu_id', sql`${table.cuId} ~ '^[A-Z]\\d{5}[md\\d]$'`),
     check('valid_email', sql`${table.email} IS NULL OR ${table.email} ~* '^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$'`),
   ],
-);
-
-
-/**
- * 上級管理者テーブル
- */
-export const sudoersTable = pgTable(
-  'sudoers',
-  {
-    /** ユーザーID */
-    id: integer().primaryKey().references(() => usersTable.id, { onDelete: 'cascade' }),
-    /** 作成日時 */
-    createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
-    /** 更新日時 */
-    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
-  },
 );
 
 
@@ -229,33 +200,92 @@ export const postShareLinksTable = pgTable(
 
 
 /**
- * 投稿レビューテーブル
+ * 投稿レビュー依頼テーブル
  *
- * UPDATEは想定されない。
+ * 版を公開するには、その版に対する依頼がすべての段階で承認されている（`status` が `approved`）必要がある。
+ * 版の内容が変更されると、承認した内容と変わるため、依頼は無効（`invalidated`）になる。
  */
-export const postReviewsTable = pgTable(
-  'post_reviews',
+export const postReviewRequestsTable = pgTable(
+  'post_review_requests',
   {
+    /** 依頼ID（自動生成連番） */
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
     /** 投稿ID */
     postId: integer('post_id').notNull(),
     /** 識別子 */
     postIdentifier: integer('post_identifier').notNull(),
-    /** レビュアー */
-    reviewerId: integer('reviewer_id').notNull().references(() => usersTable.id, { onDelete: 'cascade' }),
+    /** 依頼した人（執筆者か管理者。ユーザーが削除された場合は `null`） */
+    requestedBy: integer('requested_by').references(() => usersTable.id, { onDelete: 'set null' }),
+    /** 経路 */
+    route: text().$type<ReviewRoute>().notNull(),
+    /** 担当課の DN（LDAP の基点からの相対 DN。組織運営に関する記事の場合は `null`） */
+    divisionDn: text('division_dn'),
+    /** 依頼した時点の担当課の名前（組織運営に関する記事の場合は `null`） */
+    divisionName: text('division_name'),
+    /** 現在の段階（終了した依頼では、最後の段階） */
+    stage: text().$type<ReviewStage>().notNull(),
+    /** 状態 */
+    status: text().$type<ReviewStatus>().notNull().default('pending'),
+    /** 作成日時 */
+    createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
+    /** 更新日時 */
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date()),
+  },
+  (table) => [
+    foreignKey({
+      name: 'post_review_requests_post_content_fk',
+      columns: [table.postId, table.postIdentifier],
+      foreignColumns: [postContentsTable.postId, postContentsTable.identifier],
+    }).onDelete('cascade'),
+    index('post_review_requests_post_content_index').on(table.postId, table.postIdentifier),
+    // 審査中か承認済みの依頼は、版ごとに1件だけ
+    uniqueIndex('post_review_requests_active_unique')
+      .on(table.postId, table.postIdentifier)
+      .where(sql`${table.status} IN ('pending', 'approved')`),
+    check('valid_review_status', sql`${table.status} IN ('pending', 'approved', 'rejected', 'withdrawn', 'invalidated')`),
+    check('valid_review_stage', sql`
+      (${table.route} = 'ordinary' AND ${table.stage} IN ('division', 'executive', 'site'))
+      OR (${table.route} = 'organizational' AND ${table.stage} IN ('governance', 'site'))
+    `),
+    check('valid_review_division', sql`(${table.route} = 'ordinary') = (${table.divisionDn} IS NOT NULL)`),
+  ],
+);
+
+
+/**
+ * 投稿レビュー操作テーブル
+ *
+ * 依頼に対する承認・差し戻し・コメントを記録する。UPDATEは想定されない。
+ */
+export const postReviewActionsTable = pgTable(
+  'post_review_actions',
+  {
+    /** 操作ID（自動生成連番） */
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    /** 依頼ID */
+    requestId: integer('request_id').notNull().references(() => postReviewRequestsTable.id, { onDelete: 'cascade' }),
+    /** 操作した人（ユーザーが削除された場合は `null`） */
+    userId: integer('user_id').references(() => usersTable.id, { onDelete: 'set null' }),
+    /** 操作した時点の氏名（ユーザーが削除されても、誰が承認したかを残す） */
+    userName: text('user_name').notNull(),
+    /** 操作 */
+    action: text().$type<ReviewAction>().notNull(),
+    /** 操作した時点の段階 */
+    stage: text().$type<ReviewStage>().notNull(),
     /** コメント */
     comment: text(),
-    /** 承認フラグ */
-    isApproved: boolean('is_approved').notNull().default(false),
     /** 作成日時 */
     createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    foreignKey({
-      columns: [table.postId, table.postIdentifier],
-      foreignColumns: [postContentsTable.postId, postContentsTable.identifier],
-    }).onDelete('cascade'),
-    primaryKey({ columns: [table.postId, table.postIdentifier, table.reviewerId] }),
-    check('valid_review', sql`NOT (${table.isApproved} = false AND ${table.comment} IS NULL)`), // 承認されていない場合、コメントは必須
+    index('post_review_actions_request_id_index').on(table.requestId),
+    // 承認は、段階ごとに1件だけ
+    uniqueIndex('post_review_actions_approval_unique')
+      .on(table.requestId, table.stage)
+      .where(sql`${table.action} = 'approved'`),
+    check('valid_review_action', sql`${table.action} IN ('approved', 'rejected', 'commented')`),
+    // 差し戻しとコメントには、本文が必要
+    check('valid_review_comment', sql`${table.action} = 'approved' OR ${table.comment} IS NOT NULL`),
   ],
 );
 

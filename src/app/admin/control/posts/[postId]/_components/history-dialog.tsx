@@ -125,8 +125,8 @@ type HistoryDialogProperties = {
   hasUnsavedChanges: boolean;
   /** すべての版を読み込む */
   onLoad: () => Promise<ActionResult<PostVersion[]>>;
-  /** 版の非公開設定を変更し、変更後のすべての版を返す */
-  onSetPrivate: (identifier: number, isPrivate: boolean) => Promise<ActionResult<PostVersion[]>>;
+  /** 版の非公開設定を変更し、変更後のすべての版を返す（変更できない場合は `null`） */
+  onSetPrivate: ((identifier: number, isPrivate: boolean) => Promise<ActionResult<PostVersion[]>>) | null;
 };
 
 
@@ -204,7 +204,7 @@ export default function HistoryDialog({
    * 選択中の版の非公開設定を切り替える。
    */
   async function togglePrivate(): Promise<void> {
-    if (!selected || !isPublishedVersion(selected) || isUpdating) {
+    if (!onSetPrivate || !selected || !isPublishedVersion(selected) || isUpdating) {
       return;
     }
     const nextIsPrivate = !selected.isPrivate;
@@ -257,6 +257,11 @@ export default function HistoryDialog({
           {hasUnsavedChanges && 'エディタの保存されていない変更は含まれていません。'}
         </Note>
       );
+    }
+    if (!onSetPrivate) {
+      return selected.isPrivate
+        ? <Note tone="info">この版は非公開のため、公開ページの編集履歴には表示されません。</Note>
+        : null;
     }
     const isOnlyPublicVersion = !selected.isPrivate && publicVersions.length === 1;
     const fallback = !isPostPrivate && selected.identifier === latestPublic?.identifier

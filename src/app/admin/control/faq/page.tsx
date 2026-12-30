@@ -120,12 +120,12 @@ const KEEP_UPDATED_AT = {
 
 
 export default async function FaqControlPage(): Promise<JSX.Element> {
-  await requirePermission('user');
+  await requirePermission('admin');
   const categories = await selectFaqCategories();
 
   async function createCategory(values: FaqCategoryFormValues): Promise<ActionResult<FaqMutationResult>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -158,7 +158,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
     values: FaqCategoryFormValues,
   ): Promise<ActionResult<FaqMutationResult>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -191,7 +191,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
 
   async function deleteCategory(id: number): Promise<ActionResult<ManagedFaqCategory[]>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -220,7 +220,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
 
   async function reorderCategories(orderedIds: number[]): Promise<ActionResult<ManagedFaqCategory[]>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -256,7 +256,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
 
   async function createFaq(values: FaqFormValues): Promise<ActionResult<FaqMutationResult>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -298,7 +298,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
 
   async function updateFaq(id: number, values: FaqFormValues): Promise<ActionResult<FaqMutationResult>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -353,7 +353,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
 
   async function deleteFaq(id: number): Promise<ActionResult<ManagedFaqCategory[]>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }
@@ -371,7 +371,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
 
   async function reorderFaqs(categoryId: number, orderedIds: number[]): Promise<ActionResult<ManagedFaqCategory[]>> {
     'use server';
-    const permissionError = await checkPermission('user');
+    const permissionError = await checkPermission('admin');
     if (permissionError) {
       return { ok: false, error: permissionError };
     }

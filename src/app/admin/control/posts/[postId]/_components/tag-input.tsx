@@ -37,6 +37,8 @@ type TagInputProperties = {
   /** 入力欄の説明となる要素の ID */
   describedBy?: string;
   isInvalid?: boolean;
+  /** タグを変更できないようにするかどうか */
+  isDisabled?: boolean;
 };
 
 
@@ -55,6 +57,7 @@ export default function TagInput({
   onChange,
   describedBy,
   isInvalid = false,
+  isDisabled = false,
 }: TagInputProperties): JSX.Element {
   const listId = useId();
   const inputReference = useRef<HTMLInputElement>(null);
@@ -66,6 +69,8 @@ export default function TagInput({
   const [draftError, setDraftError] = useState<string | null>(null);
 
   const isFull = value.length >= MAX_TAGS_PER_POST;
+  const inputPlaceholder = isFull ? `タグは${MAX_TAGS_PER_POST}個まで設定できます` : 'タグを入力（Enter で追加）';
+  const placeholder = isDisabled ? undefined : inputPlaceholder;
   const optionSlugs = new Set(options.map((option) => option.slug));
   const cleanedQuery = cleanTagName(query);
 
@@ -226,6 +231,7 @@ export default function TagInput({
           'flex flex-wrap items-center gap-1.5 rounded border bg-gray-900 px-2 py-1.5 '
           + 'focus-within:ring-2 focus-within:ring-emerald-500 '
           + (isInvalid ? 'border-red-500' : 'border-gray-600')
+          + (isDisabled ? ' opacity-60' : '')
         }
         onClick={() => inputReference.current?.focus()}
       >
@@ -236,7 +242,8 @@ export default function TagInput({
               key={tag.slug}
               title={isNew ? `新しいタグ（スラッグ: ${tag.slug}）。記事の保存時に作成されます。` : `スラッグ: ${tag.slug}`}
               className={
-                'inline-flex max-w-full items-center gap-1 rounded-full border py-0.5 pr-1 pl-2.5 text-sm '
+                'inline-flex max-w-full items-center gap-1 rounded-full border py-0.5 pl-2.5 text-sm '
+                + (isDisabled ? 'pr-2.5 ' : 'pr-1 ')
                 + (isNew
                   ? 'border-dashed border-emerald-500/60 text-emerald-200'
                   : 'border-transparent bg-emerald-500/15 text-emerald-300')
@@ -244,17 +251,19 @@ export default function TagInput({
             >
               <span className="truncate">#{tag.name}</span>
               {isNew && <span className="text-[10px] text-emerald-400">新規</span>}
-              <button
-                type="button"
-                aria-label={`タグ「${tag.name}」を外す`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  removeTag(tag.slug);
-                }}
-                className="rounded-full p-0.5 text-emerald-300/70 hover:bg-emerald-500/20 hover:text-white"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-              </button>
+              {!isDisabled && (
+                <button
+                  type="button"
+                  aria-label={`タグ「${tag.name}」を外す`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    removeTag(tag.slug);
+                  }}
+                  className="rounded-full p-0.5 text-emerald-300/70 hover:bg-emerald-500/20 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              )}
             </span>
           );
         })}
@@ -270,9 +279,9 @@ export default function TagInput({
           aria-describedby={describedBy}
           aria-invalid={isInvalid}
           value={query}
-          disabled={isFull}
+          disabled={isFull || isDisabled}
           maxLength={TAG_NAME_MAX_LENGTH + 1}
-          placeholder={isFull ? `タグは${MAX_TAGS_PER_POST}個まで設定できます` : 'タグを入力（Enter で追加）'}
+          placeholder={placeholder}
           onChange={(event) => {
             setQuery(event.target.value);
             setIsOpen(true);

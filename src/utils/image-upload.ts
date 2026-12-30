@@ -154,7 +154,7 @@ async function processImage(input: Buffer, fileName: string): Promise<ProcessedI
  * @returns 保存した画像の情報
  */
 export async function saveUploadedImage(formData: FormData): Promise<ActionResult<ImageInfo>> {
-  const permissionError = await checkPermission('user');
+  const permissionError = await checkPermission('member');
   if (permissionError) {
     return { ok: false, error: permissionError };
   }
