@@ -1,0 +1,21 @@
+name: SPDX
+
+permissions:
+  contents: read
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  copyright:
+    name: SPDX-FileCopyrightText
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        # 作者と編集年の特定に全履歴が必要
+        fetch-depth: 0
+    - name: Check copyright headers
+      run: python3 .github/scripts/check_spdx.py
