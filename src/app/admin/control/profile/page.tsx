@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
 
-import { and, asc, eq, inArray, isNotNull, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, ne, or } from 'drizzle-orm';
 
-import BioManager from './_components/bio-manager';
+import MemberProfileManager from './_components/member-profile-manager';
 import ProfileForm from './_components/profile-form';
 import { ProfileFormSchema } from './_lib/profile';
 import NewTabLink from '@/components/elements/new-tab-link';
@@ -14,22 +14,22 @@ import { getAuthorPath } from '@/utils/author';
 
 import type { JSX } from 'react';
 import type { ActionResult } from '@/types';
-import type { MemberBio, ProfileFormValues } from './_lib/profile';
+import type { MemberProfile, ProfileFormValues } from './_lib/profile';
 
 export const dynamic = 'force-dynamic';
 
 
 /**
- * 自己紹介を設定している、ほかの会員を取得する。
+ * 表示名か自己紹介を設定している、ほかの会員を取得する。
  *
  * @param excludeId - 除くユーザーのID（ログインしているユーザー）
  * @returns 名前順に並べた会員
  */
-async function selectMemberBios(excludeId: number): Promise<MemberBio[]> {
+async function selectMemberProfiles(excludeId: number): Promise<MemberProfile[]> {
   const users = await db
     .select({ id: usersTable.id, name: usersTable.name, displayName: usersTable.displayName, bio: usersTable.bio })
     .from(usersTable)
-    .where(and(isNotNull(usersTable.bio), ne(usersTable.id, excludeId)))
+    .where(and(or(isNotNull(usersTable.displayName), isNotNull(usersTable.bio)), ne(usersTable.id, excludeId)))
     .orderBy(asc(usersTable.name), asc(usersTable.id));
   const publicAuthors = await db
     .selectDistinct({ id: publishedPostsView.authorId })
@@ -38,7 +38,8 @@ async function selectMemberBios(excludeId: number): Promise<MemberBio[]> {
   const publicAuthorIds = new Set(publicAuthors.map(({ id }) => id));
   return users.map(({ id, name, displayName, bio }) => ({
     id,
-    name: displayName || name,
+    name,
+    displayName: displayName ?? '',
     bio: bio ?? '',
     isPublic: publicAuthorIds.has(id),
   }));
@@ -46,15 +47,15 @@ async function selectMemberBios(excludeId: number): Promise<MemberBio[]> {
 
 
 /**
- * ログインしているユーザーの、著者のプロフィールの編集ページを生成する。管理者には、ほかの会員の自己紹介も表示する。
+ * ログインしているユーザーの、著者のプロフィールの編集ページを生成する。管理者には、ほかの会員のプロフィールも表示する。
  *
  * @returns 生成したページ
  */
 export default async function ProfilePage(): Promise<JSX.Element> {
   const account = await requirePermission('member');
-  const [user, publicPosts, memberBios] = await Promise.all([
+  const [user, publicPosts, memberProfiles] = await Promise.all([
     db
-      .select({ bio: usersTable.bio })
+      .select({ displayName: usersTable.displayName, bio: usersTable.bio })
       .from(usersTable)
       .where(eq(usersTable.id, account.id))
       .then((result) => result.at(0)),
@@ -64,7 +65,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
       .from(publishedPostsView)
       .where(eq(publishedPostsView.authorId, account.id))
       .limit(1),
-    shouldShowAdminFeatures().then((isAdmin) => (isAdmin ? selectMemberBios(account.id) : null)),
+    shouldShowAdminFeatures().then((isAdmin) => (isAdmin ? selectMemberProfiles(account.id) : null)),
   ]);
 
   async function handleSave(values: ProfileFormValues): Promise<ActionResult> {
@@ -80,7 +81,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
     try {
       await db
         .update(usersTable)
-        .set({ bio: parsed.data.bio || null })
+        .set({ displayName: parsed.data.displayName || null, bio: parsed.data.bio || null })
         .where(eq(usersTable.id, userId));
       return { ok: true };
     } catch (e) {
@@ -105,12 +106,12 @@ export default async function ProfilePage(): Promise<JSX.Element> {
     try {
       const updated = await db
         .update(usersTable)
-        .set({ bio: parsed.data.bio || null })
+        .set({ displayName: parsed.data.displayName || null, bio: parsed.data.bio || null })
         .where(eq(usersTable.id, userId))
         .returning({ id: usersTable.id });
       return updated.length > 0 ? { ok: true } : { ok: false, error: '会員が見つかりませんでした。' };
     } catch (e) {
-      logger.error({ err: e }, 'Failed to update member bio');
+      logger.error({ err: e }, 'Failed to update member profile');
       return { ok: false, error: '保存に失敗しました。' };
     }
   }
@@ -121,8 +122,12 @@ export default async function ProfilePage(): Promise<JSX.Element> {
         <h1 className="text-2xl">プロフィール</h1>
         {publicPosts.length > 0 && <NewTabLink href={getAuthorPath(account.id)}>公開ページを表示</NewTabLink>}
       </div>
-      <ProfileForm initialValues={{ bio: user?.bio ?? '' }} onSave={handleSave} />
-      {memberBios && <BioManager initialMembers={memberBios} onUpdate={handleUpdateMember} />}
+      <ProfileForm
+        name={account.name}
+        initialValues={{ displayName: user?.displayName ?? '', bio: user?.bio ?? '' }}
+        onSave={handleSave}
+      />
+      {memberProfiles && <MemberProfileManager initialMembers={memberProfiles} onUpdate={handleUpdateMember} />}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import Alert from '@/components/elements/alert';
 import { PRIMARY_BUTTON_CLASS_NAME } from '@/styles/class-names';
 import { useTemporaryState } from '@/utils/use-temporary-state';
 
-import BioField from './bio-field';
+import ProfileFields from './profile-fields';
 import { ProfileFormSchema } from '../_lib/profile';
 
 import type { JSX } from 'react';
@@ -29,12 +29,14 @@ const NOTICE_DURATION = 5000;
  * @param properties - プロパティ
  * @returns フォーム
  */
-export default function ProfileForm({ initialValues, onSave }: {
+export default function ProfileForm({ name, initialValues, onSave }: {
+  /** 氏名 */
+  name: string;
   initialValues: ProfileFormValues;
   onSave: (values: ProfileFormValues) => Promise<ActionResult>;
 }): JSX.Element {
   const router = useRouter();
-  const [bio, setBio] = useState(initialValues.bio);
+  const [values, setValues] = useState(initialValues);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useTemporaryState<string>(NOTICE_DURATION);
@@ -44,7 +46,7 @@ export default function ProfileForm({ initialValues, onSave }: {
    */
   async function save(): Promise<void> {
     setNotice(null);
-    const parsed = ProfileFormSchema.safeParse({ bio });
+    const parsed = ProfileFormSchema.safeParse(values);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? '入力内容が正しくありません。');
       return;
@@ -57,7 +59,7 @@ export default function ProfileForm({ initialValues, onSave }: {
         setError(result.error);
         return;
       }
-      setBio(parsed.data.bio);
+      setValues(parsed.data);
       setNotice('保存しました。');
       router.refresh();
     } catch (e) {
@@ -76,11 +78,12 @@ export default function ProfileForm({ initialValues, onSave }: {
       }}
       className="flex max-w-2xl flex-col gap-4"
     >
-      <BioField
-        value={bio}
+      <ProfileFields
+        name={name}
+        values={values}
         disabled={isSaving}
-        onChange={(value) => {
-          setBio(value);
+        onChange={(changed) => {
+          setValues(changed);
           setError(null);
         }}
       />
