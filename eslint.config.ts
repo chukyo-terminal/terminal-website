@@ -55,18 +55,55 @@ export default defineConfig([
       'sonarjs/no-unused-vars': 'off', // 競合回避のため
 
       'tsdoc/syntax': 'error',
-
+    },
+  },
+  // 設定ファイルにも同じ方針を適用するため、files を指定しない
+  {
+    rules: {
       'unicorn/catch-error-name': ['error', { name: 'e' }],
       'unicorn/expiring-todo-comments': 'off',
       'unicorn/filename-case': ['error', { cases: { camelCase: true, kebabCase: true } }],
       'unicorn/no-negated-condition': 'off',
       'unicorn/no-null': 'off',
-      'unicorn/prevent-abbreviations': [
+
+      // TSDoc の書き方（行頭の * や 1 行の /** */）と衝突する
+      'unicorn/no-asterisk-prefix-in-documentation-comments': 'off',
+      'unicorn/single-line-block-comment-style': 'off',
+
+      // 従うと動作が変わったり、対応ブラウザが狭くなったりする
+      'unicorn/prefer-default-parameters': 'off',
+      'unicorn/prefer-dom-node-html-methods': 'off',
+      'unicorn/prefer-iterator-helpers': 'off',
+      'unicorn/prefer-iterator-to-array': 'off',
+      'unicorn/prefer-iterator-zip': 'off',
+      'unicorn/prefer-number-coercion': 'off',
+
+      // 書き方の好みの範囲
+      'unicorn/consistent-boolean-name': 'off',
+      'unicorn/max-nested-calls': 'off',
+      'unicorn/no-break-in-nested-loop': 'off',
+      'unicorn/no-computed-property-existence-check': 'off',
+      'unicorn/no-magic-escape-sequences': 'off',
+      'unicorn/no-top-level-assignment-in-function': 'off',
+      'unicorn/no-unnecessary-array-flat-map': 'off',
+      'unicorn/no-unnecessary-global-this': 'off',
+      'unicorn/no-unnecessary-parameters': 'off',
+      'unicorn/no-unreadable-array-destructuring': 'off',
+      'unicorn/prefer-await': 'off',
+      'unicorn/prefer-continue': 'off',
+      'unicorn/prefer-early-return': 'off',
+      'unicorn/prefer-simple-condition-first': 'off',
+      'unicorn/prefer-smaller-scope': 'off',
+      'unicorn/prefer-ternary': 'off',
+      'unicorn/prefer-unicode-code-point-escapes': 'off',
+
+      'unicorn/name-replacements': [
         'warn',
         {
           allowList: {
             'db': true,
             'e': true,
+            'Props': true,
             'str': true,
             'utils': true,
           },

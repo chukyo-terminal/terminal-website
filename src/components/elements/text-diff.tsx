@@ -125,7 +125,7 @@ export function TextDiff({
                   {line.type !== 'equal' && <span className="sr-only">{MARKERS[line.type].label}</span>}
                   {line.segments
                     ? <Segments segments={line.segments} type={line.type} />
-                    : (line.text || ' ')}
+                    : (line.text || '\u{A0}')}
                 </td>
               </tr>
             );

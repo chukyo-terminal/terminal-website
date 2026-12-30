@@ -51,7 +51,7 @@ export const getContactSessionCookieOptions = (expires: Date): {
  * @returns 入力用 URL
  */
 export const toContactLinkUrl = (siteUrl: URL, token: string): string => (
-  new URL(`${CONTACT_DETAILS_PATH}/${token}`, siteUrl).toString()
+  new URL(`${CONTACT_DETAILS_PATH}/${token}`, siteUrl).href
 );
 
 

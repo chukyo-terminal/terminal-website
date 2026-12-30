@@ -58,7 +58,7 @@ async function findVersion(year: string, slug: string, versionParameter: string)
   return {
     post,
     version: versions[index],
-    previous: index > 0 ? versions[index - 1] : undefined,
+    previous: versions[index - 1],
     next: versions[index + 1],
   };
 }

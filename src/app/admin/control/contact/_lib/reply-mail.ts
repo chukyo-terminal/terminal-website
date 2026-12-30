@@ -97,7 +97,7 @@ export function buildReplyTemplate({ inquirerName, staffName, messages }: {
   messages: ContactDetail['messages'];
 }): string {
   let greeting: string | null = null;
-  if (!messages.some((message) => !message.isFromInquirer)) {
+  if (messages.every((message) => message.isFromInquirer)) {
     greeting = 'お問い合わせいただき、ありがとうございます。';
   } else if (messages.at(-1)?.isFromInquirer) {
     greeting = 'ご返信いただき、ありがとうございます。';

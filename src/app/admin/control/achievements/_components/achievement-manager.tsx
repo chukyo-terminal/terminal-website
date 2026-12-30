@@ -159,7 +159,6 @@ function RelatedPostPicker({
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const candidates = useMemo(() => searchRelatedPosts(posts, query), [posts, query]);
-  const visibleCandidates = candidates.slice(0, MAX_POST_SUGGESTIONS);
 
   if (value !== null) {
     const selected = postsById.get(value);
@@ -194,6 +193,8 @@ function RelatedPostPicker({
       </div>
     );
   }
+
+  const visibleCandidates = candidates.slice(0, MAX_POST_SUGGESTIONS);
 
   /**
    * 記事を選択する。

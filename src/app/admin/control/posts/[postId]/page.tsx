@@ -176,7 +176,6 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
           // 公開済みの版は書き換えず、新しい版（下書き）として追加する
           await tx
             .insert(postContentsTable)
-            // eslint-disable-next-line unicorn/no-unused-array-method-return
             .values({
               postId,
               title: data.title,

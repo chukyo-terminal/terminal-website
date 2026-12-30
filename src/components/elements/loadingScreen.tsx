@@ -340,11 +340,7 @@ function BootSequence({ onFinish }: { onFinish: () => void }): JSX.Element {
     };
 
     const addLogLine = (): void => {
-      if (cancelled) {
-        return;
-      }
-
-      if (maybeInjectForcedAprilFirstError()) {
+      if (cancelled || maybeInjectForcedAprilFirstError()) {
         return;
       }
 

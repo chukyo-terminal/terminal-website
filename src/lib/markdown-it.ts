@@ -1,4 +1,3 @@
-
 import MarkdownIt from 'markdown-it';
 
 import type { MarkdownItOptions, MarkdownIt as MarkdownItInstance, Token } from 'markdown-it';

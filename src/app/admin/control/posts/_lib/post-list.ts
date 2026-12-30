@@ -204,7 +204,7 @@ function matchesOtherFilters(post: PostListItem, filters: PostListFilters): bool
   if (filters.author !== '' && String(post.author.id) !== filters.author) {
     return false;
   }
-  if (filters.tag !== '' && !post.tags.some((tag) => tag.slug === filters.tag)) {
+  if (filters.tag !== '' && post.tags.every((tag) => tag.slug !== filters.tag)) {
     return false;
   }
   const keywords = normalize(filters.query).split(/\s+/).filter((keyword) => keyword !== '');

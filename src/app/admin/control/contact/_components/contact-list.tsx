@@ -267,7 +267,7 @@ export default function ContactList({
   const isFiltered = hasActiveFilters(filters);
   // URL で指定された担当者が存在しない場合も選択肢に表示する
   const isUnknownAssignee = /^\d+$/.test(filters.assignee)
-    && !assignees.some((user) => user.value === filters.assignee);
+    && assignees.every((user) => user.value !== filters.assignee);
 
   /**
    * 表示条件を変更し、URL に反映する（再読み込みしても条件が保たれるようにする）。
