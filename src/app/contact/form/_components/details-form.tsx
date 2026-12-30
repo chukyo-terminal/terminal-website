@@ -7,10 +7,16 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Code } from 'lucide-react';
 
-import { formatDateTime } from '@/app/admin/control/posts/_lib/date-format';
 import {
   CONTACT_CONTENT_MAX_LENGTH, CONTACT_NAME_MAX_LENGTH, CONTACT_SESSION_INVALID_MESSAGE, CONTACT_SUBJECT_MAX_LENGTH,
 } from '@/utils/contact';
+import { formatDateTime } from '@/utils/date';
+
+import ContactHeading from '../../_components/contact-heading';
+import FormField from '../../_components/form-field';
+import {
+  CARD_CLASS_NAME, ERROR_CLASS_NAME, INPUT_CLASS_NAME, PRIMARY_BUTTON_CLASS_NAME,
+} from '../../_lib/class-names';
 
 import type { JSX } from 'react';
 import type { ContactDetailsFormValues } from '@/utils/contact';
@@ -24,12 +30,6 @@ type Properties = {
   expiresAt: string;
   submitContact: (values: ContactDetailsFormValues) => Promise<ActionResult>;
 };
-
-
-/**
- * 入力欄の共通のクラス。
- */
-const INPUT_CLASS_NAME = 'w-full px-3 md:px-4 py-2 bg-gray-700 border border-gray-600 rounded-md text-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-sm md:text-base';
 
 
 /**
@@ -53,15 +53,9 @@ export default function ContactDetailsForm({ email, expiresAt, submitContact }: 
       transition={{ duration: 0.5 }}
       className="max-w-2xl mx-auto space-y-6 md:space-y-8"
     >
-      <div className="space-y-3 md:space-y-4">
-        <h1 className="text-3xl md:text-4xl font-bold text-emerald-400 flex items-center">
-          <Code className="mr-2 h-6 w-6 md:h-8 md:w-8" />
-          お問い合わせフォーム
-        </h1>
-        <div className="h-1 w-16 md:w-20 bg-emerald-400 rounded"></div>
-      </div>
+      <ContactHeading icon={Code}>お問い合わせフォーム</ContactHeading>
 
-      <div className="bg-gray-800 border border-gray-700 rounded-lg p-4 md:p-6 shadow-lg">
+      <div className={CARD_CLASS_NAME}>
         <form
           onSubmit={async (event) => {
             event.preventDefault();
@@ -82,10 +76,7 @@ export default function ContactDetailsForm({ email, expiresAt, submitContact }: 
           }}
           className="space-y-4 md:space-y-6"
         >
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-1">
-              メールアドレス
-            </label>
+          <FormField label="メールアドレス" htmlFor="email">
             <input
               type="email"
               id="email"
@@ -96,12 +87,9 @@ export default function ContactDetailsForm({ email, expiresAt, submitContact }: 
             <p className="mt-1 text-xs text-gray-400">
               確認済みのメールアドレスです。このURLの有効期限は {formatDateTime(new Date(expiresAt))} です。
             </p>
-          </div>
+          </FormField>
 
-          <div>
-            <label htmlFor="name" className="block text-sm font-medium text-gray-300 mb-1">
-              お名前 <span className="text-red-500">*</span>
-            </label>
+          <FormField label="お名前" htmlFor="name" isRequired>
             <input
               type="text"
               id="name"
@@ -114,12 +102,9 @@ export default function ContactDetailsForm({ email, expiresAt, submitContact }: 
               className={INPUT_CLASS_NAME}
               placeholder="中京 太郎"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label htmlFor="subject" className="block text-sm font-medium text-gray-300 mb-1">
-              件名 <span className="text-red-500">*</span>
-            </label>
+          <FormField label="件名" htmlFor="subject" isRequired>
             <input
               type="text"
               id="subject"
@@ -131,12 +116,9 @@ export default function ContactDetailsForm({ email, expiresAt, submitContact }: 
               className={INPUT_CLASS_NAME}
               placeholder="件名をご記入ください"
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label htmlFor="message" className="block text-sm font-medium text-gray-300 mb-1">
-              お問い合わせ内容 <span className="text-red-500">*</span>
-            </label>
+          <FormField label="お問い合わせ内容" htmlFor="message" isRequired>
             <textarea
               id="message"
               rows={6}
@@ -148,10 +130,10 @@ export default function ContactDetailsForm({ email, expiresAt, submitContact }: 
               className={INPUT_CLASS_NAME}
               placeholder="お問い合わせ内容をご記入ください"
             ></textarea>
-          </div>
+          </FormField>
 
           {error && (
-            <div role="alert" className="rounded-md border border-red-500/50 bg-red-500/10 px-3 py-2 text-sm text-red-300 space-y-2">
+            <div role="alert" className={`${ERROR_CLASS_NAME} space-y-2`}>
               <p>{error}</p>
               {error === CONTACT_SESSION_INVALID_MESSAGE && (
                 <p>
@@ -167,7 +149,7 @@ export default function ContactDetailsForm({ email, expiresAt, submitContact }: 
             <button
               type="submit"
               disabled={isSubmitting}
-              className={'px-4 md:px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-md transition-colors duration-200 text-sm md:text-base' + (isSubmitting ? ' opacity-50 cursor-not-allowed' : '')}
+              className={PRIMARY_BUTTON_CLASS_NAME}
             >
               {isSubmitting ? '送信中...' : '送信する'}
             </button>

@@ -3,13 +3,16 @@ import Link from 'next/link';
 
 import { Clock } from 'lucide-react';
 
-import ContactDetailsForm from './_components/details-form';
-import { CONTACT_DETAILS_PATH, CONTACT_SESSION_COOKIE_NAME } from '../_lib/contact-link';
 import { contactsTable } from '@/db/schema';
+import { db } from '@/lib/drizzle';
 import { CONTACT_SESSION_INVALID_MESSAGE, ContactDetailsFormSchema } from '@/utils/contact';
 import { notifyNewContact } from '@/utils/contact-notification';
 import { consumeContactSession, getContactSession, restoreContactSession } from '@/utils/contact-session';
-import { db } from '@/lib/drizzle';
+
+import ContactDetailsForm from './_components/details-form';
+import ContactHeading from '../_components/contact-heading';
+import { CARD_CLASS_NAME, PRIMARY_BUTTON_CLASS_NAME } from '../_lib/class-names';
+import { CONTACT_DETAILS_PATH, CONTACT_SESSION_COOKIE_NAME } from '../_lib/contact-link';
 
 import type { Metadata } from 'next';
 import type { JSX, ReactNode } from 'react';
@@ -121,21 +124,12 @@ function Notice({ title, children, linkToStart = false }: {
 }): JSX.Element {
   return (
     <div className="max-w-2xl mx-auto space-y-6 md:space-y-8">
-      <div className="space-y-3 md:space-y-4">
-        <h1 className="text-3xl md:text-4xl font-bold text-emerald-400 flex items-center">
-          <Clock className="mr-2 h-6 w-6 md:h-8 md:w-8" aria-hidden />
-          {title}
-        </h1>
-        <div className="h-1 w-16 md:w-20 bg-emerald-400 rounded"></div>
-      </div>
-      <div className="bg-gray-800 border border-gray-700 rounded-lg p-4 md:p-6 shadow-lg space-y-4">
+      <ContactHeading icon={Clock}>{title}</ContactHeading>
+      <div className={`${CARD_CLASS_NAME} space-y-4`}>
         <p className="text-sm md:text-base text-gray-300">{children}</p>
         {linkToStart && (
           <div className="flex justify-end">
-            <Link
-              href="/contact"
-              className="px-4 md:px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded-md transition-colors duration-200 text-sm md:text-base"
-            >
+            <Link href="/contact" className={PRIMARY_BUTTON_CLASS_NAME}>
               メールアドレスの入力に戻る
             </Link>
           </div>
