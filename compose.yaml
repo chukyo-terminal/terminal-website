@@ -4,6 +4,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      arg:
+        NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY}
+        CLOUDFLARE_TURNSTILE_NON_INTERACTIVE_SITE_KEY: ${CLOUDFLARE_TURNSTILE_NON_INTERACTIVE_SITE_KEY}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL}
     restart: always
     environment:
       NODE_ENV: production
