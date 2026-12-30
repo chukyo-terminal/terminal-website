@@ -8,6 +8,7 @@ import { getPostStatus } from '../posts/_lib/post-status';
 import { achievementsTable, postContentsTable, postsTable, publishedPostsView } from '@/db/schema';
 import { checkPermission, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 import { getFiscalYear } from '@/utils/date';
 
 import type { JSX } from 'react';
@@ -158,7 +159,7 @@ export default async function AchievementsControlPage(): Promise<JSX.Element> {
         .returning(ACHIEVEMENT_COLUMNS);
       return { ok: true, data: created };
     } catch (e) {
-      console.error('Failed to create achievement:', e);
+      logger.error({ err: e }, 'Failed to create achievement');
       return { ok: false, error: '実績の追加に失敗しました。' };
     }
   }
@@ -190,7 +191,7 @@ export default async function AchievementsControlPage(): Promise<JSX.Element> {
       }
       return { ok: true, data: updated };
     } catch (e) {
-      console.error('Failed to update achievement:', e);
+      logger.error({ err: e }, 'Failed to update achievement');
       return { ok: false, error: '実績の編集に失敗しました。' };
     }
   }
@@ -208,7 +209,7 @@ export default async function AchievementsControlPage(): Promise<JSX.Element> {
       await db.delete(achievementsTable).where(eq(achievementsTable.id, id));
       return { ok: true };
     } catch (e) {
-      console.error('Failed to delete achievement:', e);
+      logger.error({ err: e }, 'Failed to delete achievement');
       return { ok: false, error: '実績の削除に失敗しました。' };
     }
   }

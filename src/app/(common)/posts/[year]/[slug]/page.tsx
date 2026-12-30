@@ -11,6 +11,7 @@ import PostFeedback from './_components/post-feedback';
 import JsonLd from '@/components/elements/json-ld';
 import { postCommentsTable, postContentsTable, postRatingsTable, publishedPostsView } from '@/db/schema';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 import { extractImageSources, markdownIt } from '@/lib/markdown-it';
 import {
   CommentFormSchema, POST_FEEDBACK_TURNSTILE_ACTION, toPostFeedbackTurnstileCData, toPublicComments,
@@ -170,7 +171,7 @@ export default async function Post(
         data: { summary: await selectRatingSummary(postId), myRating: value },
       };
     } catch (e) {
-      console.error('Failed to rate post:', e);
+      logger.error({ err: e }, 'Failed to rate post');
       return { ok: false, error: '評価を送信できませんでした。' };
     }
   }
@@ -226,7 +227,7 @@ export default async function Post(
         data: { comments: toPublicComments(await selectComments(postId)), postedId: created.id },
       };
     } catch (e) {
-      console.error('Failed to post comment:', e);
+      logger.error({ err: e }, 'Failed to post comment');
       return { ok: false, error: 'コメントを投稿できませんでした。' };
     }
   }

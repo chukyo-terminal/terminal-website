@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { imagesTable } from '@/db/schema';
 import { checkPermission, getCurrentUserId } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 import { imageInfoColumns } from '@/utils/image-queries';
 import { MAX_IMAGE_DIMENSION, MAX_IMAGE_FILE_SIZE, formatFileSize, normalizeFileName } from '@/utils/images';
 
@@ -143,7 +144,7 @@ async function processImage(input: Buffer, fileName: string): Promise<ProcessedI
     }
     return { data, mimeType, width: info.width, height: info.height };
   } catch (e) {
-    console.warn('Failed to process image:', e);
+    logger.warn({ err: e }, 'Failed to process image');
     throw new ImageUploadError(`「${fileName}」を画像として処理できませんでした。ファイルが壊れていないか確認してください。`);
   }
 }
@@ -191,7 +192,7 @@ export async function saveUploadedImage(formData: FormData): Promise<ActionResul
     if (e instanceof ImageUploadError) {
       return { ok: false, error: e.message };
     }
-    console.error('Failed to save image:', e);
+    logger.error({ err: e }, 'Failed to save image');
     return { ok: false, error: `「${fileName}」のアップロードに失敗しました。` };
   }
 }

@@ -12,6 +12,7 @@ import {
   postContentsTable, postShareLinksTable, postTagsTable, postsTable, tagsTable, usersTable,
 } from '@/db/schema';
 import { checkPermission, requirePermission, shouldShowAdminFeatures } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { loadOrganization } from '@/lib/organization';
 import { getReviewOptions } from '@/lib/review-routing';
 import { selectManagedImages } from '@/utils/image-queries';
@@ -57,7 +58,7 @@ async function loadReviewOptions(authorId: string | null): Promise<ReviewOptions
   try {
     return getReviewOptions(await loadOrganization(), authorId);
   } catch (e) {
-    console.error('Failed to load organization from LDAP:', e);
+    logger.error({ err: e }, 'Failed to load organization from LDAP');
     return null;
   }
 }
@@ -221,7 +222,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
       });
     } catch (e) {
       if (!(e instanceof PostActionError)) {
-        console.error('Failed to save post:', e);
+        logger.error({ err: e }, 'Failed to save post');
       }
       return { ok: false, error: toErrorMessage(e, '保存に失敗しました。') };
     }
@@ -257,7 +258,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
       });
     } catch (e) {
       if (!(e instanceof PostActionError || e instanceof ReviewRequiredError)) {
-        console.error('Failed to publish post:', e);
+        logger.error({ err: e }, 'Failed to publish post');
       }
       return { ok: false, error: toErrorMessage(e, '公開に失敗しました。') };
     }
@@ -294,7 +295,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
       });
     } catch (e) {
       if (!(e instanceof ReviewRequiredError)) {
-        console.error('Failed to schedule post:', e);
+        logger.error({ err: e }, 'Failed to schedule post');
       }
       return { ok: false, error: toErrorMessage(e, '公開を予約できませんでした。') };
     }
@@ -325,7 +326,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         return { ok: true };
       });
     } catch (e) {
-      console.error('Failed to cancel scheduled post:', e);
+      logger.error({ err: e }, 'Failed to cancel scheduled post');
       return { ok: false, error: '予約を取り消せませんでした。' };
     }
   }
@@ -346,7 +347,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
       if (e instanceof PostReviewError) {
         return { ok: false, error: e.message };
       }
-      console.error('Failed to request review:', e);
+      logger.error({ err: e }, 'Failed to request review');
       return { ok: false, error: 'レビューを依頼できませんでした。' };
     }
   }
@@ -364,7 +365,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
       if (e instanceof PostReviewError) {
         return { ok: false, error: e.message };
       }
-      console.error('Failed to withdraw review:', e);
+      logger.error({ err: e }, 'Failed to withdraw review');
       return { ok: false, error: '依頼を取り下げられませんでした。' };
     }
   }
@@ -412,7 +413,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         return { ok: true, data: { token: link.token, expiresAt: link.expiresAt } };
       });
     } catch (e) {
-      console.error('Failed to create share link:', e);
+      logger.error({ err: e }, 'Failed to create share link');
       return { ok: false, error: '共有リンクを発行できませんでした。' };
     }
   }
@@ -439,7 +440,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         return { ok: true };
       });
     } catch (e) {
-      console.error('Failed to revoke share link:', e);
+      logger.error({ err: e }, 'Failed to revoke share link');
       return { ok: false, error: '共有リンクを無効にできませんでした。' };
     }
   }
@@ -453,7 +454,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     try {
       return { ok: true, data: await selectPostVersions(postId) };
     } catch (e) {
-      console.error('Failed to load post history:', e);
+      logger.error({ err: e }, 'Failed to load post history');
       return { ok: false, error: '編集履歴を読み込めませんでした。' };
     }
   }
@@ -507,7 +508,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
       return { ok: true, data: await selectPostVersions(postId) };
     } catch (e) {
       if (!(e instanceof PostActionError)) {
-        console.error('Failed to change version visibility:', e);
+        logger.error({ err: e }, 'Failed to change version visibility');
       }
       return { ok: false, error: toErrorMessage(e, '版の公開設定を変更できませんでした。') };
     }
@@ -527,7 +528,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     try {
       return { ok: true, data: await selectManagedImages() };
     } catch (e) {
-      console.error('Failed to load images:', e);
+      logger.error({ err: e }, 'Failed to load images');
       return { ok: false, error: '画像を読み込めませんでした。' };
     }
   }

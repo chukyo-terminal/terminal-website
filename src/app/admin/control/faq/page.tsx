@@ -9,6 +9,7 @@ import { FaqCategoryFormSchema, FaqFormSchema, FaqOrderSchema, hasSameIds } from
 import { faqCategoriesTable, faqsTable } from '@/db/schema';
 import { checkPermission, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 
 import type { JSX } from 'react';
 import type { ActionResult } from '@/types';
@@ -150,7 +151,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
       if (message) {
         return { ok: false, error: message };
       }
-      console.error('Failed to create FAQ category:', e);
+      logger.error({ err: e }, 'Failed to create FAQ category');
       return { ok: false, error: '分類の追加に失敗しました。' };
     }
   }
@@ -186,7 +187,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
       if (message) {
         return { ok: false, error: message };
       }
-      console.error('Failed to update FAQ category:', e);
+      logger.error({ err: e }, 'Failed to update FAQ category');
       return { ok: false, error: '分類の編集に失敗しました。' };
     }
   }
@@ -215,7 +216,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
       if (isConstraintViolation(e, PostgresError.FOREIGN_KEY_VIOLATION, 'faqs_category_id_faq_categories_id_fk')) {
         return { ok: false, error: CATEGORY_IN_USE_MESSAGE };
       }
-      console.error('Failed to delete FAQ category:', e);
+      logger.error({ err: e }, 'Failed to delete FAQ category');
       return { ok: false, error: '分類の削除に失敗しました。' };
     }
   }
@@ -251,7 +252,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
       if (e instanceof FaqActionError) {
         return { ok: false, error: e.message };
       }
-      console.error('Failed to reorder FAQ categories:', e);
+      logger.error({ err: e }, 'Failed to reorder FAQ categories');
       return { ok: false, error: '分類の並べ替えに失敗しました。' };
     }
   }
@@ -293,7 +294,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
       if (e instanceof FaqActionError) {
         return { ok: false, error: e.message };
       }
-      console.error('Failed to create FAQ:', e);
+      logger.error({ err: e }, 'Failed to create FAQ');
       return { ok: false, error: 'Q&Aの追加に失敗しました。' };
     }
   }
@@ -348,7 +349,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
       if (e instanceof FaqActionError) {
         return { ok: false, error: e.message };
       }
-      console.error('Failed to update FAQ:', e);
+      logger.error({ err: e }, 'Failed to update FAQ');
       return { ok: false, error: 'Q&Aの編集に失敗しました。' };
     }
   }
@@ -366,7 +367,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
       await db.delete(faqsTable).where(eq(faqsTable.id, id));
       return { ok: true, data: await selectFaqCategories() };
     } catch (e) {
-      console.error('Failed to delete FAQ:', e);
+      logger.error({ err: e }, 'Failed to delete FAQ');
       return { ok: false, error: 'Q&Aの削除に失敗しました。' };
     }
   }
@@ -406,7 +407,7 @@ export default async function FaqControlPage(): Promise<JSX.Element> {
       if (e instanceof FaqActionError) {
         return { ok: false, error: e.message };
       }
-      console.error('Failed to reorder FAQs:', e);
+      logger.error({ err: e }, 'Failed to reorder FAQs');
       return { ok: false, error: 'Q&Aの並べ替えに失敗しました。' };
     }
   }

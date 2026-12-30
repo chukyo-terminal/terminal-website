@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
 
+import { logger } from '@/lib/logger';
 import { postDiscordWebhook } from '@/utils/discord';
 
 
@@ -60,7 +61,7 @@ async function notify(embed: NonNullable<Parameters<typeof postDiscordWebhook>[1
   try {
     await postDiscordWebhook(webhookUrl, { embeds: [embed] });
   } catch (e) {
-    console.error('Webhook post failed:', e);
+    logger.error({ err: e }, 'Webhook post failed');
   }
 }
 

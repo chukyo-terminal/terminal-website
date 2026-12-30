@@ -6,6 +6,7 @@ import ImageManager from './_components/image-manager';
 import { imagesTable } from '@/db/schema';
 import { checkPermission, requirePermission, shouldShowAdminFeatures } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 import { selectImageUsages, selectManagedImages } from '@/utils/image-queries';
 import { saveUploadedImage } from '@/utils/image-upload';
 import { isValidImageId } from '@/utils/images';
@@ -33,7 +34,7 @@ export default async function ImagesControlPage(): Promise<JSX.Element> {
         return { ok: true, data: image };
       }
     } catch (e) {
-      console.error('Failed to load uploaded image:', e);
+      logger.error({ err: e }, 'Failed to load uploaded image');
     }
     // アップロードには成功しているため、取得できなかった情報を補って返す
     return { ok: true, data: { ...result.data, uploaderName: null, usages: [] } };
@@ -61,7 +62,7 @@ export default async function ImagesControlPage(): Promise<JSX.Element> {
       await db.delete(imagesTable).where(eq(imagesTable.id, id));
       return { ok: true };
     } catch (e) {
-      console.error('Failed to delete image:', e);
+      logger.error({ err: e }, 'Failed to delete image');
       return { ok: false, error: '画像の削除に失敗しました。' };
     }
   }

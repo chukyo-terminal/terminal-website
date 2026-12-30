@@ -2,6 +2,7 @@
 
 import { findAccountByPrincipal } from '@/lib/account';
 import { InvalidTicketError, verifyTicket } from '@/lib/kerberos';
+import { logger } from '@/lib/logger';
 import { startSession } from '@/lib/session';
 import { SITE_TITLE } from '@/utils/json-ld';
 
@@ -100,10 +101,10 @@ export async function GET(request: NextRequest): Promise<Response> {
   } catch (e) {
     if (e instanceof InvalidTicketError) {
       // 設定の誤り（keytab の鍵や時刻のずれなど）を調べられるよう、理由を記録する（トークンは含まない）
-      console.warn('Kerberos ticket was rejected:', e.message);
+      logger.warn({ reason: e.message }, 'Kerberos ticket was rejected');
       return createErrorResponse(403, 'Kerberos のチケットを確認できませんでした。', path);
     }
-    console.error('Failed to log in with Kerberos:', e);
+    logger.error({ err: e }, 'Failed to log in with Kerberos');
     return createErrorResponse(503, 'ログインできませんでした。時間をおいて再度お試しください。', path);
   }
 }

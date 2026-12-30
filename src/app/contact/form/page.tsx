@@ -7,6 +7,7 @@ import { Clock } from 'lucide-react';
 
 import { contactsTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 import { CONTACT_SESSION_INVALID_MESSAGE, ContactDetailsFormSchema } from '@/utils/contact';
 import { notifyNewContact } from '@/utils/contact-notification';
 import { consumeContactSession, getContactSession, restoreContactSession } from '@/utils/contact-session';
@@ -59,7 +60,7 @@ export default async function ContactDetailsPage(): Promise<JSX.Element> {
     try {
       session = await consumeContactSession(token);
     } catch (e) {
-      console.error('Failed to consume contact session:', e);
+      logger.error({ err: e }, 'Failed to consume contact session');
       return { ok: false, error: 'エラーが発生しました。時間をおいて再度お試しください。' };
     }
     if (!token || !session) {
@@ -71,10 +72,10 @@ export default async function ContactDetailsPage(): Promise<JSX.Element> {
     try {
       [{ id }] = await db.insert(contactsTable).values(contact).returning({ id: contactsTable.id });
     } catch (e) {
-      console.error('Failed to save contact:', e);
+      logger.error({ err: e }, 'Failed to save contact');
       // もう一度送信できるようにする
       await restoreContactSession(token, session).catch((e_: unknown) => {
-        console.error('Failed to restore contact session:', e_);
+        logger.error({ err: e_ }, 'Failed to restore contact session');
       });
       return { ok: false, error: '送信できませんでした。時間をおいて再度お試しください。' };
     }
@@ -89,7 +90,7 @@ export default async function ContactDetailsPage(): Promise<JSX.Element> {
   try {
     session = await getContactSession(cookieStore.get(CONTACT_SESSION_COOKIE_NAME)?.value);
   } catch (e) {
-    console.error('Failed to get contact session:', e);
+    logger.error({ err: e }, 'Failed to get contact session');
     return (
       <Notice title="一時的に利用できません">
         現在、お問い合わせを受け付けられません。お手数ですが、時間をおいてこのページを再読み込みしてください。

@@ -2,6 +2,8 @@
 
 import { Valkey } from 'iovalkey';
 
+import { logger } from '@/lib/logger';
+
 
 /**
  * キーの接頭辞（同じ Valkey を他のアプリと共有してもキーが衝突しないようにする）。
@@ -55,7 +57,7 @@ export function getValkey(): Valkey {
     maxRetriesPerRequest: 2,
   });
   // 接続が切れた場合などのエラーを記録する（再接続は自動で行われる）
-  client.on('error', (e: unknown) => console.error('Valkey error:', e));
+  client.on('error', (e: unknown) => logger.error({ err: e }, 'Valkey error'));
   store[CLIENT_KEY] = client;
   return client;
 }

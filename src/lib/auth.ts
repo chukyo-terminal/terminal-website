@@ -8,6 +8,7 @@ import { redirect } from 'next/navigation';
 import { getToken } from 'next-auth/jwt';
 
 import { findAccount } from '@/lib/account';
+import { logger } from '@/lib/logger';
 import { getAdministratorIds, loadOrganization } from '@/lib/organization';
 
 import type { JWT } from 'next-auth/jwt';
@@ -94,7 +95,7 @@ export async function shouldShowAdminFeatures(): Promise<boolean> {
   try {
     return await isAdministrator(account);
   } catch (e) {
-    console.error('Failed to load organization from LDAP:', e);
+    logger.error({ err: e }, 'Failed to load organization from LDAP');
     return false;
   }
 }
@@ -119,7 +120,7 @@ export async function checkPermission(permission: Permission): Promise<string | 
   try {
     return await isAdministrator(account, { isFresh: true }) ? null : ADMIN_REQUIRED_ERROR;
   } catch (e) {
-    console.error('Failed to load organization from LDAP:', e);
+    logger.error({ err: e }, 'Failed to load organization from LDAP');
     return ORGANIZATION_ERROR;
   }
 }

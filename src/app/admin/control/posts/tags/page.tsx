@@ -9,6 +9,7 @@ import { TagFormSchema, findTagConflict } from './_lib/tag';
 import { postTagsTable, tagsTable } from '@/db/schema';
 import { checkPermission, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 
 import type { JSX } from 'react';
 import type { SQL } from 'drizzle-orm';
@@ -127,7 +128,7 @@ export default async function TagsControlPage(): Promise<JSX.Element> {
       if (message) {
         return { ok: false, error: message };
       }
-      console.error('Failed to create tag:', e);
+      logger.error({ err: e }, 'Failed to create tag');
       return { ok: false, error: 'タグの作成に失敗しました。' };
     }
   }
@@ -165,7 +166,7 @@ export default async function TagsControlPage(): Promise<JSX.Element> {
       if (message) {
         return { ok: false, error: message };
       }
-      console.error('Failed to update tag:', e);
+      logger.error({ err: e }, 'Failed to update tag');
       return { ok: false, error: 'タグの編集に失敗しました。' };
     }
   }
@@ -184,7 +185,7 @@ export default async function TagsControlPage(): Promise<JSX.Element> {
       await db.delete(tagsTable).where(eq(tagsTable.id, id));
       return { ok: true };
     } catch (e) {
-      console.error('Failed to delete tag:', e);
+      logger.error({ err: e }, 'Failed to delete tag');
       return { ok: false, error: 'タグの削除に失敗しました。' };
     }
   }
@@ -231,7 +232,7 @@ export default async function TagsControlPage(): Promise<JSX.Element> {
       if (e instanceof TagActionError) {
         return { ok: false, error: e.message };
       }
-      console.error('Failed to merge tags:', e);
+      logger.error({ err: e }, 'Failed to merge tags');
       return { ok: false, error: 'タグの統合に失敗しました。' };
     }
   }

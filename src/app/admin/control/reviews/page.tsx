@@ -3,6 +3,7 @@
 import Link from 'next/link';
 
 import { ORGANIZATION_ERROR, requirePermission } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { loadOrganization } from '@/lib/organization';
 import { formatDateTime } from '@/utils/date';
 import { selectActiveReviews } from '@/utils/post-review';
@@ -63,7 +64,7 @@ function ReviewList({ title, reviews }: { title: string; reviews: ReviewListItem
 export default async function ReviewListPage(): Promise<JSX.Element> {
   const account = await requirePermission('member');
   const organization = await loadOrganization().catch((e: unknown) => {
-    console.error('Failed to load organization from LDAP:', e);
+    logger.error({ err: e }, 'Failed to load organization from LDAP');
     return null;
   });
   const reviews = await selectActiveReviews(account.memberId, organization);

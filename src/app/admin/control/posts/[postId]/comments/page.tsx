@@ -6,6 +6,7 @@ import CommentManager from './_components/comment-manager';
 import { postCommentsTable, postContentsTable, postsTable } from '@/db/schema';
 import { checkPermission, getCurrentUserId, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 import { ReplyContentSchema } from '@/utils/post-feedback';
 import { findReplyTarget, selectComments, selectRatingSummary } from '@/utils/post-feedback-queries';
 import { getFiscalYear } from '@/utils/date';
@@ -58,7 +59,7 @@ async function runCommentAction(
     if (e instanceof CommentActionError) {
       return { ok: false, error: e.message };
     }
-    console.error(fallback, e);
+    logger.error({ err: e }, fallback);
     return { ok: false, error: fallback };
   }
 }

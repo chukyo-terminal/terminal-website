@@ -8,6 +8,7 @@ import { FileText, Trophy } from 'lucide-react';
 import LinkedSection from '@/components/elements/linked-section';
 import { achievementsTable, publishedPostsView } from '@/db/schema';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 import { formatDate, formatDateString, getFiscalYear } from '@/utils/date';
 
 import type { LinkedSectionHeading } from '@/components/elements/linked-section';
@@ -130,7 +131,7 @@ async function selectOrNull(select: () => Promise<HighlightItem[]>): Promise<Hig
   try {
     return await select();
   } catch (e) {
-    console.error('Failed to load highlights:', e);
+    logger.error({ err: e }, 'Failed to load highlights');
     return null;
   }
 }
