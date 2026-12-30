@@ -51,7 +51,7 @@ export default async function PostHistory({ params }: PageProperties): Promise<J
   // 新しい順に並べ、それぞれ1つ前の（表示できる）版との差分を計算する
   const entries = versions
     .map((version, index) => {
-      const previous = index > 0 ? versions[index - 1] : undefined;
+      const previous = versions[index - 1];
       return {
         version,
         isTitleChanged: previous !== undefined && previous.title !== version.title,

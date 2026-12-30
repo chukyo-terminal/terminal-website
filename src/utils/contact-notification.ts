@@ -27,7 +27,7 @@ const CONTACT_REPLY_COLOR = 0x38_BD_F8;
  */
 function getContactAdminUrl(contactId: number): string | undefined {
   try {
-    return new URL(`/admin/control/contact/${contactId}`, process.env.NEXT_PUBLIC_APP_URL).toString();
+    return new URL(`/admin/control/contact/${contactId}`, process.env.NEXT_PUBLIC_APP_URL).href;
   } catch {
     return undefined;
   }

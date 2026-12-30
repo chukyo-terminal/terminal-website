@@ -192,7 +192,8 @@ export default function PostList({ posts, isAdmin, initialFilters, now }: PostLi
 
   const tags = useMemo(() => {
     const map = new Map<string, { name: string; slug: string; count: number }>();
-    for (const tag of posts.flatMap((post) => post.tags)) {
+    const allTags = posts.flatMap((post) => post.tags);
+    for (const tag of allTags) {
       const entry = map.get(tag.slug) ?? { ...tag, count: 0 };
       entry.count++;
       map.set(tag.slug, entry);
@@ -204,7 +205,7 @@ export default function PostList({ posts, isAdmin, initialFilters, now }: PostLi
   const statusCounts = useMemo(() => countByStatus(posts, filters), [posts, filters]);
   const isFiltered = hasActiveFilters(filters);
   // URL で指定されたタグが存在しない場合も選択肢に表示する
-  const isUnknownTag = filters.tag !== '' && !tags.some((tag) => tag.slug === filters.tag);
+  const isUnknownTag = filters.tag !== '' && tags.every((tag) => tag.slug !== filters.tag);
 
   /**
    * 表示条件を変更し、URL に反映する（再読み込みしても条件が保たれるようにする）。

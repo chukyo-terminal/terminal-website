@@ -111,7 +111,8 @@ async function fetchOrganization(): Promise<Organization> {
     .filter((entry) => entry.type === 'department')
     .map((entry): [string, Department] => [entry.dn, { dn: entry.dn, name: entry.name, memberIds: [] }]));
   const boardRoleDns = new Set<string>();
-  for (const group of entries.filter((entry) => entry.type === 'group')) {
+  const groups = entries.filter((entry) => entry.type === 'group');
+  for (const group of groups) {
     if (group.dn === BOARD_DN) {
       for (const dn of group.memberDns) {
         boardRoleDns.add(dn);

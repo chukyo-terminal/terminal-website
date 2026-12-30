@@ -53,7 +53,7 @@ export default async function NewPostPage(): Promise<JSX.Element> {
           return { ok: false, error: '自分以外を著者にする権限がありません。' };
         }
         const authors = await selectAuthors();
-        if (!authors.some(({ id }) => id === authorId)) {
+        if (authors.every(({ id }) => id !== authorId)) {
           return { ok: false, error: '著者に指定したユーザーが見つかりませんでした。' };
         }
       }
@@ -64,7 +64,6 @@ export default async function NewPostPage(): Promise<JSX.Element> {
           .returning({ id: postsTable.id });
         await tx
           .insert(postContentsTable)
-          // eslint-disable-next-line unicorn/no-unused-array-method-return
           .values({ postId: post.id, title: parsed.data.title, content: '' });
         return post.id;
       });

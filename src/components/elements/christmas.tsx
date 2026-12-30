@@ -115,6 +115,8 @@ function Snow(): JSX.Element {
 
     resize();
     frameId = requestAnimationFrame(draw);
+    // ウィンドウの大きさに合わせるため、要素ではなくウィンドウの resize を監視する
+    // eslint-disable-next-line unicorn/prefer-observer-apis
     window.addEventListener('resize', resize);
     return () => {
       cancelAnimationFrame(frameId);

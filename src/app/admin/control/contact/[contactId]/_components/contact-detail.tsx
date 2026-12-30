@@ -268,7 +268,7 @@ export default function ContactDetailView({
   const isBusy = busyKey !== null;
   const isCompleted = contact.status === 'completed';
   // 無効化した管理者が担当している場合も、担当者として表示する
-  const isInactiveAssignee = contact.assignee !== null && !staffUsers.some((user) => user.id === contact.assignee?.id);
+  const isInactiveAssignee = contact.assignee !== null && staffUsers.every((user) => user.id !== contact.assignee?.id);
 
   /**
    * お問い合わせを操作し、成功した場合は表示を更新する。

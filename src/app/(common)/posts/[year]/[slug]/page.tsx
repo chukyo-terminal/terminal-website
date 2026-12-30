@@ -80,7 +80,7 @@ export async function generateMetadata({ params }: { params: Promise<{ year: str
 export default async function Post({ params }: { params: Promise<{ year: string; slug: string }> }): Promise<JSX.Element> {
   const { year, slug } = await params;
   const yearNumber = Number(year);
-  if (!/^\d{4}$/.test(year) || !Number.isInteger(yearNumber)) {
+  if (!/^\d{4}$/.test(year) || !Number.isSafeInteger(yearNumber)) {
     notFound();
   }
   const startOfYear = getFiscalYearStart(yearNumber);
@@ -137,7 +137,7 @@ export default async function Post({ params }: { params: Promise<{ year: string;
 
   async function handleRate(value: RatingValue | null, turnstileToken: string): Promise<ActionResult<RatingState>> {
     'use server';
-    if (value !== null && value !== 'positive' && value !== 'negative') {
+    if (value !== null && !['positive', 'negative'].includes(value)) {
       return { ok: false, error: '評価が正しくありません。' };
     }
     if (!await verifyNonInteractiveTurnstileToken(turnstileToken, turnstileExpectation)) {

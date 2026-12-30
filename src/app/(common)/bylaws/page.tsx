@@ -97,7 +97,7 @@ function ItemSentence({ sentence }: {
     <>
       {sentence.Column.map((column, index) => (
         <Fragment key={index}>
-          {index > 0 ? '　' : ''}
+          {index > 0 ? '\u{3000}' : ''}
           <span>{column.Sentence}</span>
         </Fragment>
       ))}
@@ -107,9 +107,9 @@ function ItemSentence({ sentence }: {
 
 
 export default async function BylawsPage(): Promise<JSX.Element> {
-  const buf = await readFile('public/bylaws_20260925.xml');
+  const buffer = await readFile('public/bylaws_20260925.xml');
   const parser = new XMLParser();
-  const xml: LawXml = parser.parse(buf.toString());
+  const xml: LawXml = parser.parse(buffer.toString());
   const law = xml.Law;
   const siteUrl = getSiteUrl();
   return (
@@ -160,7 +160,7 @@ export default async function BylawsPage(): Promise<JSX.Element> {
                           }
                           return `${depth}em`;
                         })() }}>
-                          {/* eslint-disable-next-line unicorn/prevent-abbreviations */}
+                          {/* eslint-disable-next-line unicorn/name-replacements */}
                           {paragraph.Item.map((item, index_i) => (
                             <li key={`article-${index_a}-${index_p}-${index_i}`}>
                               {/* eslint-disable-next-line no-irregular-whitespace */}
@@ -199,7 +199,7 @@ export default async function BylawsPage(): Promise<JSX.Element> {
               </p>
               {paragraph.Item && (
                 <ul>
-                  {/* eslint-disable-next-line unicorn/prevent-abbreviations */}
+                  {/* eslint-disable-next-line unicorn/name-replacements */}
                   {paragraph.Item.map((item, index_i) => (
                     <li key={`suppl-${index_p}-${index_i}`}>
                       {/* eslint-disable-next-line no-irregular-whitespace */}

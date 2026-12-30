@@ -135,8 +135,8 @@ export async function syncPostTags(tx: Transaction, postId: number, tags: readon
       .then((rows) => rows.map((row) => row.tagId)),
   );
   const nextTagIds = new Set(tagIds);
-  const removedTagIds = [...currentTagIds].filter((tagId) => !nextTagIds.has(tagId));
-  const addedTagIds = [...nextTagIds].filter((tagId) => !currentTagIds.has(tagId));
+  const removedTagIds = [...currentTagIds.difference(nextTagIds)];
+  const addedTagIds = [...nextTagIds.difference(currentTagIds)];
   if (removedTagIds.length > 0) {
     await tx
       .delete(postTagsTable)
@@ -145,7 +145,6 @@ export async function syncPostTags(tx: Transaction, postId: number, tags: readon
   if (addedTagIds.length > 0) {
     await tx
       .insert(postTagsTable)
-      // eslint-disable-next-line unicorn/no-unused-array-method-return
       .values(addedTagIds.map((tagId) => ({ postId, tagId })));
   }
 }

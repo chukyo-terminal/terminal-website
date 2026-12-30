@@ -140,7 +140,6 @@ export default async function PostCommentsPage({
       }
       await db
         .insert(postCommentsTable)
-        // eslint-disable-next-line unicorn/no-unused-array-method-return
         .values({ postId, threadId: target.threadId, parentId: commentId, authorId, content: parsed.data });
     }, '返信を投稿できませんでした。');
   }

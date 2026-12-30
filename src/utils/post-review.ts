@@ -263,7 +263,6 @@ export async function requestReview(postId: number, account: Account, submission
     }
     await tx
       .insert(postReviewRequestsTable)
-      // eslint-disable-next-line unicorn/no-unused-array-method-return
       .values({
         postId,
         postIdentifier: latest.identifier,
@@ -350,7 +349,6 @@ export async function submitReview(requestId: number, account: Account, input: R
 
     await tx
       .insert(postReviewActionsTable)
-      // eslint-disable-next-line unicorn/no-unused-array-method-return
       .values({ requestId, userId: account.id, userName: account.name, action, stage: request.stage, comment });
     if (action === 'rejected') {
       await tx

@@ -59,9 +59,7 @@ export function findTagSuggestions(
     .map((option) => {
       const name = normalizeForSearch(option.name);
       let rank = 2;
-      if (normalizedQuery === '') {
-        rank = 0;
-      } else if (name.startsWith(normalizedQuery) || option.slug.startsWith(normalizedQuery)) {
+      if (normalizedQuery === '' || name.startsWith(normalizedQuery) || option.slug.startsWith(normalizedQuery)) {
         rank = 0;
       } else if (name.includes(normalizedQuery) || option.slug.includes(normalizedQuery)) {
         rank = 1;

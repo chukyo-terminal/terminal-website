@@ -133,7 +133,9 @@ const extractMessageIds = (value: string | undefined): string[] => value?.match(
 function parseRawHeaders(raw: Buffer | undefined): Map<string, string> {
   const headers = new Map<string, string>();
   // 折り返された行をつなげる
-  for (const line of (raw?.toString('utf8') ?? '').replaceAll(/\r?\n[ \t]+/g, ' ').split(/\r?\n/)) {
+  const unfolded = (raw?.toString('utf8') ?? '').replaceAll(/\r?\n[ \t]+/g, ' ');
+  const lines = unfolded.split(/\r?\n/);
+  for (const line of lines) {
     const separator = line.indexOf(':');
     if (separator > 0) {
       const name = line.slice(0, separator).trim().toLowerCase();
@@ -281,11 +283,12 @@ async function syncMailbox(client: ImapFlow, config: ImapConfig, mailboxKey: str
   // まずヘッダーだけを取得し、お問い合わせへの返信を絞り込む
   const domain = getMailDomain();
   const references: { uid: number; ids: string[] }[] = [];
-  for await (const message of client.fetch(
+  const headerMessages = client.fetch(
     uids,
     { uid: true, headers: ['message-id', 'in-reply-to', 'references'] },
     { uid: true },
-  )) {
+  );
+  for await (const message of headerMessages) {
     const headers = parseRawHeaders(message.headers);
     // このサイトが送信したメール（送信済みのメールの写しなど）は除く
     const ownId = extractMessageIds(headers.get('message-id')).at(0);

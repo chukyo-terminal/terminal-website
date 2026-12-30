@@ -269,7 +269,8 @@ export function planReview(
   }
 
   const target = { divisionDn: division?.dn ?? null, authorId, approverIds: [] };
-  for (const stage of REVIEW_STAGES[route]) {
+  const stages = REVIEW_STAGES[route];
+  for (const stage of stages) {
     if (getReviewerIds(organization, { ...target, stage }).length > 0) {
       continue;
     }

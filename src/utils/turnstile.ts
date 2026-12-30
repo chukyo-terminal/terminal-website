@@ -70,7 +70,7 @@ async function verifyTurnstileToken(
     const response = await fetch(SITEVERIFY_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ secret, response: token, ...(remoteIp ? { remoteip: remoteIp } : {}) }),
+      body: JSON.stringify({ secret, response: token, ...(remoteIp && { remoteip: remoteIp }) }),
       signal: AbortSignal.timeout(10_000),
       cache: 'no-store',
     });

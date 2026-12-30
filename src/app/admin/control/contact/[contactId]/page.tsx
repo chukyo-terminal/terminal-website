@@ -148,7 +148,7 @@ export default async function ContactDetailPage({
       }
       if (assigneeId !== null) {
         const staffUsers = await selectStaffUsers();
-        if (!staffUsers.some(({ id }) => id === assigneeId)) {
+        if (staffUsers.every(({ id }) => id !== assigneeId)) {
           throw new ContactActionError('担当者に指定したユーザーが見つかりませんでした。');
         }
       }
@@ -295,7 +295,6 @@ export default async function ContactDetailPage({
         }
         await tx
           .insert(contactRepliesTable)
-          // eslint-disable-next-line unicorn/no-unused-array-method-return
           .values({ contactId, authorId, isFromInquirer: true, ...parsed.data });
       });
     }, '問い合わせ者からの返信を記録できませんでした。');
