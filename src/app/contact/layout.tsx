@@ -3,13 +3,14 @@ import type { Metadata } from 'next';
 import '@/styles/globals.css';
 
 import Header from '@/components/layouts/form/header';
+import { SITE_TITLE } from '@/utils/json-ld';
 
 import type { JSX } from 'react';
 import type { RootLayoutProps } from '@/types';
 
 
 export const metadata: Metadata = {
-  title: 'お問い合わせ - Terminal | 中京大学公式エンジニアサークル',
+  title: `お問い合わせ | ${SITE_TITLE}`,
 };
 
 

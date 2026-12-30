@@ -5,7 +5,7 @@ import { XMLParser } from 'fast-xml-parser';
 
 import JsonLd from '@/components/elements/json-ld';
 import { KleeOne } from '@/styles/font';
-import { toBreadcrumbList } from '@/utils/json-ld';
+import { toBreadcrumbList, SITE_TITLE } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 
 import type { Metadata } from 'next';
@@ -58,7 +58,7 @@ interface LawXml {
 }
 
 export const metadata: Metadata = {
-  title: '中京大学プログラミングサークルTerminal会則',
+  title: `会則 | ${SITE_TITLE}`,
   description: '中京大学プログラミングサークルTerminal (CuT) の会則を掲載しています。',
 };
 

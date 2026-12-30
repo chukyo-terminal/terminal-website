@@ -84,6 +84,12 @@ export const SITE_NAME = '中京大学Terminal';
 
 
 /**
+ * ページの meta title に使用するサイトのタイトル。
+ */
+export const SITE_TITLE = 'Terminal (CuT) | 中京大学プログラミングサークル';
+
+
+/**
  * サークルが運営するアカウントなどのプロフィールの URL。
  */
 const ORGANIZATION_PROFILE_URLS = [

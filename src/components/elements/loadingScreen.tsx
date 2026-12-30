@@ -70,7 +70,7 @@ const logMessages: BaseLogMessage[] = [
   { msg: 'Compiling stylesheets...', type: 'info' },
   { msg: 'Executing scripts...', type: 'info' },
   { msg: 'System ready.', type: 'success' },
-  { msg: 'Welcome to Chukyo Terminal\'s website.', type: 'success' },
+  { msg: 'Welcome to Chukyo University Terminal\'s website.', type: 'success' },
 ];
 
 /**

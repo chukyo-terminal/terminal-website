@@ -10,7 +10,7 @@ import Contact from '@/components/sections/contact';
 import Bylaws from '@/components/sections/bylaws';
 import LoadingScreen from '@/components/elements/loadingScreen';
 import JsonLd from '@/components/elements/json-ld';
-import { SITE_NAME, toOrganization, toWebsite } from '@/utils/json-ld';
+import { SITE_NAME, toOrganization, toWebsite, SITE_TITLE } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 
 import type { Metadata } from 'next';
@@ -20,7 +20,6 @@ import type { JSX } from 'react';
 export const dynamic = 'force-dynamic';
 
 
-const title = 'Terminal | 中京大学公式プログラミングサークル';
 const description
   = '中京大学公式プログラミングサークルTerminal (CuT) のWebサイトです。'
     + '毎週金曜日に豊田キャンパスで活動し、勉強会やチーム開発、ハッカソンに取り組んでいます。課程・学年を問わず入会できます。';
@@ -28,7 +27,7 @@ const description
 
 export const metadata: Metadata = {
   metadataBase: getSiteUrl(),
-  title,
+  title: SITE_TITLE,
   description,
   alternates: { canonical: '/' },
   openGraph: {
@@ -36,9 +35,9 @@ export const metadata: Metadata = {
     locale: 'ja_JP',
     siteName: SITE_NAME,
     url: '/',
-    title,
+    title: SITE_TITLE,
     description,
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: title }],
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: SITE_TITLE }],
   },
   twitter: {
     card: 'summary_large_image',

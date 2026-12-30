@@ -8,7 +8,7 @@ import JsonLd from '@/components/elements/json-ld';
 import { faqCategoriesTable, faqsTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
 import { faqMarkdownIt } from '@/lib/markdown-it';
-import { toBreadcrumbList, toFaqPage } from '@/utils/json-ld';
+import { toBreadcrumbList, toFaqPage, SITE_TITLE } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 
 import type { JSX } from 'react';
@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
 
 
 export const metadata: Metadata = {
-  title: 'Q&A | Terminal',
+  title: `Q&A | ${SITE_TITLE}`,
   description:
     '中京大学プログラミングサークルTerminalへの参加を検討している方に向けて、入会や活動、会費などについてのよくある質問をまとめています。',
 };

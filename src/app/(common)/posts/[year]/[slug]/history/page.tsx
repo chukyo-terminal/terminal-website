@@ -6,8 +6,9 @@ import { ArrowLeft, GitCompareArrows } from 'lucide-react';
 import { LineChangeStats } from '@/components/elements/text-diff';
 import { countLineChanges, diffLines } from '@/utils/diff';
 import { getVersionLabel } from '@/utils/post-versions';
+import { SITE_TITLE } from '@/utils/json-ld';
 
-import { SITE_TITLE, findPublicPost, findPublicVersions, formatPublicDateTime } from '../_lib/public-post';
+import { findPublicPost, findPublicVersions, formatPublicDateTime } from '../_lib/public-post';
 
 import type { JSX } from 'react';
 import type { Metadata } from 'next';

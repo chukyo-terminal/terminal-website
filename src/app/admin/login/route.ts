@@ -1,6 +1,7 @@
 import { findAccountByPrincipal } from '@/lib/account';
 import { InvalidTicketError, verifyTicket } from '@/lib/kerberos';
 import { startSession } from '@/lib/session';
+import { SITE_TITLE } from '@/utils/json-ld';
 
 import type { NextRequest } from 'next/server';
 
@@ -44,7 +45,7 @@ function createErrorResponse(status: number, message: string, path: string): Res
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>管理者ログイン - Terminal | 中京大学公式エンジニアサークル</title>
+<title>管理者ログイン | ${SITE_TITLE}</title>
 <style>
 body { display: grid; place-content: center; gap: 1.5rem; min-height: 100vh; margin: 0; padding: 1rem;
   box-sizing: border-box; background: #111827; color: #f3f4f6; font-family: sans-serif; text-align: center; }

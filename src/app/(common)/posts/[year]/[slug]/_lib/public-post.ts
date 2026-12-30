@@ -12,12 +12,6 @@ import type { PublishedPostVersion } from '@/utils/post-versions';
 
 
 /**
- * サイトのタイトル。
- */
-export const SITE_TITLE = 'Terminal | 中京大学プログラミングサークル';
-
-
-/**
  * 公開ページに表示する記事の概要。
  */
 export type PublicPost = {

@@ -4,10 +4,11 @@ import { notFound, redirect } from 'next/navigation';
 
 import { markdownIt } from '@/lib/markdown-it';
 import { findSharedPost } from '@/utils/post-share-queries';
+import { SITE_TITLE } from '@/utils/json-ld';
 import '@/styles/markdown.css';
 import '../../[year]/[slug]/styles.css';
 
-import { SITE_TITLE, formatPublicDateTime } from '../../[year]/[slug]/_lib/public-post';
+import { formatPublicDateTime } from '../../[year]/[slug]/_lib/public-post';
 
 import type { JSX } from 'react';
 import type { Metadata } from 'next';

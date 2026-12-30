@@ -7,7 +7,7 @@ import JsonLd from '@/components/elements/json-ld';
 import { achievementsTable, publishedPostsView } from '@/db/schema';
 import { db } from '@/lib/drizzle';
 import { formatDateString, formatJstDate, getFiscalYear } from '@/utils/date';
-import { toBreadcrumbList } from '@/utils/json-ld';
+import { toBreadcrumbList, SITE_TITLE } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 
 import type { JSX } from 'react';
@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic';
 
 
 export const metadata: Metadata = {
-  title: '活動実績 | Terminal',
+  title: `活動実績 | ${SITE_TITLE}`,
   description: 'Terminalの活動実績を紹介するページ',
 };
 

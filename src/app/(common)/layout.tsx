@@ -4,14 +4,15 @@ import '@/styles/globals.css';
 
 import Footer from '@/components/layouts/footer';
 import Header from '@/components/layouts/header';
+import { SITE_TITLE } from '@/utils/json-ld';
 
 import type { JSX } from 'react';
 import type { RootLayoutProps } from '@/types';
 
 
 export const metadata: Metadata = {
-  title: 'Terminal | 中京大学公式プログラミングサークル',
-  description: 'プログラミングに興味を持つ学生のためのサークル',
+  title: SITE_TITLE,
+  description: 'プログラミングに興味を持つ中京大生のためのサークル',
 };
 
 

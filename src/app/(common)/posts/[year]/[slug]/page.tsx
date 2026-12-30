@@ -19,7 +19,7 @@ import {
 import { verifyNonInteractiveTurnstileToken } from '@/utils/turnstile';
 import { getOrCreateVisitorId, getVisitorId } from '@/utils/visitor';
 import { getFiscalYearStart } from '@/utils/date';
-import { toBlogPosting, toBreadcrumbList } from '@/utils/json-ld';
+import { toBlogPosting, toBreadcrumbList, SITE_TITLE } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 import '@/styles/markdown.css';
 import './styles.css';
@@ -27,9 +27,6 @@ import './styles.css';
 import type { JSX } from 'react';
 import type { CommentFormValues, CommentPostResult, RatingState, RatingValue } from '@/utils/post-feedback';
 import type { ActionResult } from '@/types';
-
-
-const siteTitle = 'Terminal | 中京大学プログラミングサークル';
 
 
 /**
@@ -48,7 +45,7 @@ export async function generateMetadata({ params }: { params: Promise<{ year: str
   const { year, slug } = await params;
   if (!/^\d{4}$/.test(year)) {
     return {
-      title: `投稿 | ${siteTitle}`,
+      title: `投稿 | ${SITE_TITLE}`,
     };
   }
   const yearNumber = Number(year);
@@ -69,12 +66,12 @@ export async function generateMetadata({ params }: { params: Promise<{ year: str
 
   if (!postMeta) {
     return {
-      title: `投稿 | ${siteTitle}`,
+      title: `投稿 | ${SITE_TITLE}`,
     };
   }
 
   return {
-    title: `${postMeta.title} | ${siteTitle}`,
+    title: `${postMeta.title} | ${SITE_TITLE}`,
     description: postMeta.description ?? undefined,
   };
 }
