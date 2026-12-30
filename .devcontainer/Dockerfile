@@ -13,6 +13,5 @@ RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \
 # [Optional] Uncomment if you want to install more global node modules
 # RUN su node -c "npm install -g <your-package-list-here>"
 
-# bash aliases
-RUN echo "alias npm='pnpm'" >> ~/.bash_aliases \
-    && echo "alias npx='pnpx'" >> ~/.bash_aliases 
+# npm・npx と入力しても pnpm を使う (コンテナのユーザーは node なので、全ユーザー共通の設定に書く)
+RUN printf "alias npm='pnpm'\nalias npx='pnpx'\n" >> /etc/bash.bashrc

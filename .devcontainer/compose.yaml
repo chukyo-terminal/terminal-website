@@ -27,7 +27,7 @@ services:
     # (Adding the "ports" property to this file will not forward from a Codespace.)
 
   postgres:
-    image: postgres:latest
+    image: postgres:18
     restart: unless-stopped
     networks:
       - app-network
@@ -50,7 +50,7 @@ services:
   # 一時的なデータ (お問い合わせフォームの入力用 URL など) を保存する Valkey。valkey:6379 (TLS・認証なし)。
   # 保存したデータはコンテナを作り直すと消える。中身は `valkey-cli -h valkey` で確認できる (別途インストールが必要)
   valkey:
-    image: valkey/valkey:latest
+    image: valkey/valkey:9
     restart: unless-stopped
     networks:
       - app-network
