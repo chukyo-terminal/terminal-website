@@ -21,6 +21,7 @@ type NavItem = {
 
 
 const NAV_ITEMS: NavItem[] = [
+  { name: 'ホーム', href: '/admin/control' },
   { name: '活動実績管理', href: '/admin/control/achievements', isAdminOnly: true },
   { name: '投稿管理', href: '/admin/control/posts' },
   { name: 'レビュー', href: '/admin/control/reviews' },
@@ -63,7 +64,7 @@ export default function Header({ isAdmin }: { isAdmin: boolean }) {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav className="hidden md:flex space-x-8">
+          <nav className="hidden lg:flex space-x-8">
             {navItems.map((item, index) => (
               <motion.div
                 key={item.name}
@@ -84,7 +85,7 @@ export default function Header({ isAdmin }: { isAdmin: boolean }) {
 
           {/* Mobile Menu Button */}
           <button
-            className="md:hidden text-gray-300 hover:text-white mr-4"
+            className="lg:hidden text-gray-300 hover:text-white mr-4"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           >
             {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -98,7 +99,7 @@ export default function Header({ isAdmin }: { isAdmin: boolean }) {
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
-          className="md:hidden bg-gray-800 border-b border-gray-700"
+          className="lg:hidden bg-gray-800 border-b border-gray-700"
         >
           <div className="container mx-auto px-4 py-4">
             <nav className="flex flex-col space-y-4">

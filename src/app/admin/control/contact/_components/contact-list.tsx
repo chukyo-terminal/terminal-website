@@ -11,6 +11,7 @@ import {
 
 import ContactStatusBadge from './contact-status-badge';
 import { formatDateTime, formatRelativeTime } from '@/app/admin/control/posts/_lib/date-format';
+import { isMailSyncFailing } from '../_lib/contact';
 import {
   ASSIGNEE_FILTER_ME, ASSIGNEE_FILTER_NONE, CONTACT_SORT_ORDERS, CONTACT_STATUS_FILTERS, DEFAULT_CONTACT_FILTERS,
   countByContactStatus, filterAndSortContacts, hasActiveFilters, toSearchParameters,
@@ -142,9 +143,7 @@ function MailSyncStatusBar({ status, now, onSync }: {
   const router = useRouter();
   const [isSyncing, setIsSyncing] = useState(false);
   const [message, setMessage] = useState<{ isError: boolean; text: string } | null>(null);
-  // 最後の確認に失敗している場合
-  const isFailing = status.lastError !== null
-    && (status.lastSucceededAt === null || (status.lastFailedAt ?? 0) > status.lastSucceededAt);
+  const isFailing = isMailSyncFailing(status);
 
   /**
    * 受信メールを確認し、一覧を読み込み直す。

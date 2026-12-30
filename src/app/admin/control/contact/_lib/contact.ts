@@ -8,6 +8,8 @@ import { z } from 'zod';
 
 import { ContactContentSchema, createSubjectSchema } from '@/utils/contact';
 
+import type { MailSyncStatus } from '@/utils/contact-mail-sync';
+
 
 /**
  * 返信の件名の最大文字数（問い合わせの件名に「Re: 」を付けても収まるようにする）。
@@ -130,6 +132,18 @@ export function getContactStatus(
     // やり取りがない場合は、問い合わせ自体が最新のメッセージ
     needsReply: messages.at(-1)?.isFromInquirer ?? true,
   };
+}
+
+
+/**
+ * 受信メールの最後の確認に失敗しているかどうかを判定する。
+ *
+ * @param status - 受信メールの確認状況
+ * @returns 失敗している場合は `true`
+ */
+export function isMailSyncFailing(status: MailSyncStatus): boolean {
+  return status.lastError !== null
+    && (status.lastSucceededAt === null || (status.lastFailedAt ?? 0) > status.lastSucceededAt);
 }
 
 
