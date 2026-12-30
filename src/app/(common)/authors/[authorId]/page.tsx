@@ -29,14 +29,18 @@ type PageProperties = {
 export async function generateMetadata({ params }: PageProperties): Promise<Metadata> {
   const { authorId } = await params;
   const author = await findAuthor(authorId);
-  return author
-    ? { title: `${author.name} | ${SITE_TITLE}`, description: `${author.name}のプロフィールと投稿記事の一覧ページ` }
-    : { title: `著者 | ${SITE_TITLE}` };
+  if (!author) {
+    return { title: `著者 | ${SITE_TITLE}` };
+  }
+  return {
+    title: `${author.name} | ${SITE_TITLE}`,
+    description: author.bio?.replaceAll(/\s+/g, ' ') ?? `${author.name}のプロフィールと投稿記事の一覧ページ`,
+  };
 }
 
 
 /**
- * 記事の著者のプロフィール（名前・連携したアカウント・公開されている記事）を表示する。
+ * 記事の著者のプロフィール（名前・自己紹介・連携したアカウント・公開されている記事）を表示する。
  *
  * @param properties - プロパティ
  * @returns 著者のプロフィールページ
@@ -56,7 +60,12 @@ export default async function AuthorPage({ params }: PageProperties): Promise<JS
       {siteUrl && (
         <JsonLd
           nodes={[
-            toProfilePage(siteUrl, { path, name: author.name, profileUrls: socialLinks.map(({ url }) => url) }),
+            toProfilePage(siteUrl, {
+              path,
+              name: author.name,
+              bio: author.bio,
+              profileUrls: socialLinks.map(({ url }) => url),
+            }),
             toBreadcrumbList(siteUrl, [
               { name: '投稿一覧', path: '/posts' },
               { name: author.name, path },
@@ -65,6 +74,10 @@ export default async function AuthorPage({ params }: PageProperties): Promise<JS
         />
       )}
       <SectionHeading icon={UserRound} level="h1">{author.name}</SectionHeading>
+
+      {author.bio && (
+        <p className="max-w-3xl whitespace-pre-wrap wrap-anywhere leading-relaxed text-gray-300">{author.bio}</p>
+      )}
 
       {socialLinks.length > 0 && (
         <ul className="flex flex-wrap gap-x-6 gap-y-2">

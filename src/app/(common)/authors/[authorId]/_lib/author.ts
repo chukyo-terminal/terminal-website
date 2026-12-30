@@ -23,6 +23,8 @@ const MAX_USER_ID = 2_147_483_647;
 export type Author = SocialUsernames & {
   id: number;
   name: string;
+  /** 自己紹介（設定していない場合は `null`） */
+  bio: string | null;
   /** 公開されている記事（新しい順） */
   posts: PostCardItem[];
 };
@@ -61,6 +63,7 @@ export const findAuthor = cache(async (authorIdParameter: string): Promise<Autho
     .select({
       name: usersTable.name,
       displayName: usersTable.displayName,
+      bio: usersTable.bio,
       twitterUsername: usersTable.twitterUsername,
       githubUsername: usersTable.githubUsername,
     })
@@ -73,6 +76,7 @@ export const findAuthor = cache(async (authorIdParameter: string): Promise<Autho
   return {
     id: authorId,
     name: user.displayName || user.name,
+    bio: user.bio,
     twitterUsername: user.twitterUsername,
     githubUsername: user.githubUsername,
     posts,

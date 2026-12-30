@@ -59,6 +59,8 @@ export type ProfilePageSource = {
   /** ページのパス */
   path: string;
   name: string;
+  /** 自己紹介 */
+  bio: string | null;
   /** 著者のアカウントの URL */
   profileUrls: string[];
 };
@@ -313,6 +315,7 @@ export function toProfilePage(siteUrl: URL, page: ProfilePageSource): JsonLdNode
       '@type': 'Person',
       '@id': getPersonId(siteUrl, page.path),
       name: page.name,
+      description: page.bio || undefined,
       url,
       sameAs: page.profileUrls.length > 0 ? page.profileUrls : undefined,
     },
