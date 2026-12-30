@@ -234,8 +234,8 @@ importers:
         specifier: ^1.2.5
         version: 1.2.5
       '@next/third-parties':
-        specifier: ^16.4.6
-        version: 16.4.6(next@16.5.3(@babel/core@7.29.7(supports-color@7.2.0))(@types/node@26.6.12)(react-dom@19.2.8(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: ^16.5.3
+        version: 16.5.3(next@16.5.3(@babel/core@7.29.7(supports-color@7.2.0))(@types/node@26.6.12)(react-dom@19.2.8(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@types/markdown-it':
         specifier: ^14.2.0
         version: 14.2.0
@@ -1391,8 +1391,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@next/third-parties@16.4.6':
-    resolution: {integrity: sha512-Pp2FLFGkiy6FwLcuVTK1U/TNoZuC/+MK31wcp+MAM4dwjoGKufF3RxvgtnTlkBI14Oq1HSyeBqEw0KVoSsZlmg==}
+  '@next/third-parties@16.5.3':
+    resolution: {integrity: sha512-GeTvc33CiYar2VOgrwI90nYYIXvJUbv0PGwLP2FThDqQ9lFX6GB1b64XrSjpYEp/1w9YSfGtJrGn7dHNsQn7MA==}
     peerDependencies:
       next: ^13.0.0 || ^14.0.0 || ^15.0.0 || ^16.0.0
       react: ^18.2.0 || 19.0.0-rc-de68d2f4-20241204 || ^19.0.0
@@ -4662,7 +4662,7 @@ snapshots:
   '@next/swc-win32-x64-msvc@16.5.3':
     optional: true
 
-  '@next/third-parties@16.4.6(next@16.5.3(@babel/core@7.29.7(supports-color@7.2.0))(@types/node@26.6.12)(react-dom@19.2.8(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@next/third-parties@16.5.3(next@16.5.3(@babel/core@7.29.7(supports-color@7.2.0))(@types/node@26.6.12)(react-dom@19.2.8(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
       next: 16.5.3(@babel/core@7.29.7(supports-color@7.2.0))(@types/node@26.6.12)(react-dom@19.2.8(react@19.3.1))(react@19.3.1)
       react: 19.3.1

@@ -23,7 +23,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
     "@lezer/highlight": "^1.2.5",
-    "@next/third-parties": "^16.4.6",
+    "@next/third-parties": "^16.5.3",
     "@types/markdown-it": "^14.2.0",
     "dompurify": "^3.5.2",
     "drizzle-orm": "^0.45.4",
