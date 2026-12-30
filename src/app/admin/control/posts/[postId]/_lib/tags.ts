@@ -1,3 +1,5 @@
+import { normalizeForSearch } from '@/utils/string';
+
 import { SLUG_PATTERN, TAG_NAME_MAX_LENGTH } from './post-form';
 
 import type { PostTag, TagOption } from './post-form';
@@ -7,17 +9,6 @@ import type { PostTag, TagOption } from './post-form';
  * 入力候補として表示するタグの最大数。
  */
 const MAX_SUGGESTIONS = 8;
-
-
-/**
- * 検索用に文字列を正規化する（全角・半角や大文字・小文字の違いを無視する）。
- *
- * @param value - 正規化する文字列
- * @returns 正規化した文字列
- */
-export function normalizeForSearch(value: string): string {
-  return value.normalize('NFKC').toLowerCase().trim();
-}
 
 
 /**

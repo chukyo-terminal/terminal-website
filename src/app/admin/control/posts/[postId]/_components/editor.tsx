@@ -6,28 +6,30 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
 import { EditorView } from '@codemirror/view';
 import {
-  ArrowLeft, CalendarClock, CircleAlert, CircleCheck, ExternalLink, History, LoaderCircle, MessageSquare, Save, Send,
-  Share2, TriangleAlert, X,
+  CalendarClock, CircleAlert, CircleCheck, History, LoaderCircle, MessageSquare, Save, Send, Share2, TriangleAlert,
 } from 'lucide-react';
 import { z } from 'zod';
 
-import Modal from '@/components/elements/modal';
+import Alert from '@/components/elements/alert';
+import BackLink from '@/components/elements/back-link';
+import FormModal from '@/components/elements/form-modal';
+import NewTabLink from '@/components/elements/new-tab-link';
+import { ACTION_BUTTON_CLASS_NAME, INPUT_CLASS_NAME } from '@/styles/class-names';
+import { formatDateTime } from '@/utils/date';
 import { MAX_IMAGE_FILES_PER_UPLOAD, toImageMarkdown, uploadImageFiles, validateImageFile } from '@/utils/images';
 import { isActiveReviewStatus } from '@/utils/review';
-
-import { formatDateTime as formatJstDateTime } from '../../_lib/date-format';
-import { PostStatusBadge, PrivateBadge } from '../../_components/post-status-badge';
-import { ReviewProgress, ReviewStatusBadge } from '../../../reviews/_components/review-status';
 
 import HistoryDialog from './history-dialog';
 import ImagePickerDialog from './image-picker-dialog';
 import MarkdownEditor from './markdown-editor';
 import MarkdownPreview from './markdown-preview';
 import MarkdownToolbar from './markdown-toolbar';
-import ReviewRequestForm from './review-request-form';
+import ReviewRequestModal from './review-request-modal';
 import ShareDialog from './share-dialog';
 import ShortcutHelpModal from './shortcut-help-modal';
 import TagInput from './tag-input';
+import { ReviewProgress, ReviewStatusBadge } from '../../../reviews/_components/review-status';
+import { PostStatusBadge, PrivateBadge, ScheduledBadge } from '../../_components/post-status-badge';
 import { createUploadPlaceholder, insertImageLines, replaceUploadPlaceholder } from '../_lib/image-insertion';
 import {
   MAX_TAGS_PER_POST, PostFormSchema, PostFormValuesSchema, RECOMMENDED_DESCRIPTION_LENGTH, isSamePostFormValues,
@@ -37,7 +39,7 @@ import { getEditorScrollPosition } from '../_lib/scroll-sync';
 import { SHORTCUT_KEYS, formatShortcut, useIsApplePlatform } from '../_lib/shortcuts';
 import { useMediaQuery } from '../_lib/use-media-query';
 
-import type { JSX, ReactNode } from 'react';
+import type { JSX, MouseEvent, ReactNode } from 'react';
 import type { CursorInfo } from './markdown-editor';
 import type { MarkdownPreviewHandle } from './markdown-preview';
 import type { ViewMode } from './markdown-toolbar';
@@ -106,13 +108,6 @@ type Toast = {
 
 
 /**
- * テキスト入力欄の共通クラス。
- */
-const INPUT_CLASS_NAME = 'block w-full rounded border bg-gray-900 px-3 py-2 '
-  + 'focus:outline-none focus:ring-2 focus:ring-emerald-500';
-
-
-/**
  * 一時保存した編集内容を保存する localStorage のキーを返す。
  *
  * @param postId - 投稿ID
@@ -177,7 +172,7 @@ function removeStorage(key: string): void {
  * @param date - フォーマットする日時
  * @returns フォーマット済みの日時文字列（例: `11/17 14:05`）
  */
-const formatDateTime = (date: Date): string => new Intl.DateTimeFormat('ja-JP', {
+const formatShortDateTime = (date: Date): string => new Intl.DateTimeFormat('ja-JP', {
   month: 'numeric',
   day: 'numeric',
   hour: '2-digit',
@@ -677,7 +672,7 @@ export default function Editor({
         setToast({ type: 'error', message: result.error });
         return;
       }
-      setToast({ type: 'success', message: `${formatJstDateTime(result.data)} に公開されるよう予約しました。` });
+      setToast({ type: 'success', message: `${formatDateTime(result.data)} に公開されるよう予約しました。` });
       router.refresh();
     } catch (e) {
       console.error('Failed to schedule post:', e);
@@ -777,6 +772,17 @@ export default function Editor({
       setToast({ type: 'error', message: '取り下げられませんでした。通信状況を確認してください。' });
     } finally {
       setBusyAction(null);
+    }
+  }
+
+  /**
+   * 未保存の変更がある場合は、リンク先に移動する前に確認する。
+   *
+   * @param event - リンクのクリックイベント
+   */
+  function confirmLeaving(event: MouseEvent): void {
+    if (isDirty && !globalThis.confirm('保存されていない変更があります。このページを離れますか？')) {
+      event.preventDefault();
     }
   }
 
@@ -905,31 +911,11 @@ export default function Editor({
     <div className="flex flex-col gap-6">
       {/* ヘッダー */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Link
-          href="/admin/control/posts"
-          onClick={(event) => {
-            if (isDirty && !globalThis.confirm('保存されていない変更があります。このページを離れますか？')) {
-              event.preventDefault();
-            }
-          }}
-          className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-emerald-400"
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          投稿一覧
-        </Link>
+        <BackLink href="/admin/control/posts" onClick={confirmLeaving}>投稿一覧</BackLink>
         <h1 className="text-2xl">投稿編集</h1>
         <PostStatusBadge status={status} />
         {savedValues.isPrivate && <PrivateBadge />}
-        {scheduledPublishAt && (
-          <span
-            className={
-              'inline-flex shrink-0 items-center rounded-full border border-blue-500/60 px-2.5 py-0.5 text-xs '
-              + 'whitespace-nowrap text-blue-200'
-            }
-          >
-            予約中: {formatJstDateTime(scheduledPublishAt)} に公開
-          </span>
-        )}
+        {scheduledPublishAt && <ScheduledBadge scheduledAt={scheduledPublishAt} isSentence />}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto">
           {isAdmin && status !== 'published' && (
             <button
@@ -937,11 +923,7 @@ export default function Editor({
               onClick={() => setOpenedModal('share')}
               disabled={savedValues.isPrivate}
               title={savedValues.isPrivate ? '非公開に設定した記事は共有できません' : undefined}
-              className={
-                'inline-flex items-center gap-1.5 rounded border border-gray-600 px-2.5 py-1 text-sm text-gray-300 '
-                + 'enabled:hover:border-gray-500 enabled:hover:bg-gray-800 enabled:hover:text-white '
-                + 'disabled:cursor-not-allowed disabled:opacity-50'
-              }
+              className={ACTION_BUTTON_CLASS_NAME}
             >
               <Share2 className="h-4 w-4" aria-hidden />
               限定共有
@@ -953,10 +935,7 @@ export default function Editor({
           <button
             type="button"
             onClick={() => setOpenedModal('history')}
-            className={
-              'inline-flex items-center gap-1.5 rounded border border-gray-600 px-2.5 py-1 text-sm text-gray-300 '
-              + 'hover:border-gray-500 hover:bg-gray-800 hover:text-white'
-            }
+            className={ACTION_BUTTON_CLASS_NAME}
           >
             <History className="h-4 w-4" aria-hidden />
             編集履歴
@@ -964,15 +943,8 @@ export default function Editor({
           {isAdmin && (
             <Link
               href={`/admin/control/posts/${postId}/comments`}
-              onClick={(event) => {
-                if (isDirty && !globalThis.confirm('保存されていない変更があります。このページを離れますか？')) {
-                  event.preventDefault();
-                }
-              }}
-              className={
-                'inline-flex items-center gap-1.5 rounded border border-gray-600 px-2.5 py-1 text-sm text-gray-300 '
-                + 'hover:border-gray-500 hover:bg-gray-800 hover:text-white'
-              }
+              onClick={confirmLeaving}
+              className={ACTION_BUTTON_CLASS_NAME}
             >
               <MessageSquare className="h-4 w-4" aria-hidden />
               コメント
@@ -984,17 +956,7 @@ export default function Editor({
               )}
             </Link>
           )}
-          {publicUrl && (
-            <a
-              href={publicUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-sm text-emerald-400 hover:underline"
-            >
-              公開ページを表示
-              <ExternalLink className="h-4 w-4" aria-hidden />
-            </a>
-          )}
+          {publicUrl && <NewTabLink href={publicUrl}>公開ページを表示</NewTabLink>}
         </div>
       </div>
 
@@ -1009,7 +971,7 @@ export default function Editor({
         >
           <TriangleAlert className="h-5 w-5 shrink-0 text-amber-300" aria-hidden />
           <p className="min-w-0 flex-1">
-            保存されていない編集内容が見つかりました（{formatDateTime(new Date(storedDraft.storedAt))} 時点）。復元しますか？
+            保存されていない編集内容が見つかりました（{formatShortDateTime(new Date(storedDraft.storedAt))} 時点）。復元しますか？
           </p>
           <div className="flex gap-2">
             <button
@@ -1091,7 +1053,7 @@ export default function Editor({
               placeholder="記事のタイトル"
               aria-invalid={!!fieldErrors.title}
               aria-describedby={fieldErrors.title ? 'post-title-error' : undefined}
-              className={`${INPUT_CLASS_NAME} text-lg ${fieldErrors.title ? 'border-red-500' : 'border-gray-600'}`}
+              className={`${INPUT_CLASS_NAME} text-lg`}
             />
           </Field>
           <Field
@@ -1109,7 +1071,7 @@ export default function Editor({
               value={values.description ?? ''}
               onChange={(event) => updateField('description', event.target.value === '' ? null : event.target.value)}
               placeholder="記事の概要（記事一覧や検索結果、SNS での共有時に表示されます）"
-              className={`${INPUT_CLASS_NAME} resize-y border-gray-600`}
+              className={`${INPUT_CLASS_NAME} resize-y`}
             />
           </Field>
           <Field
@@ -1151,10 +1113,7 @@ export default function Editor({
               autoCapitalize="none"
               aria-invalid={!!fieldErrors.slug}
               aria-describedby={fieldErrors.slug ? 'post-slug-error' : 'post-slug-url'}
-              className={
-                `${INPUT_CLASS_NAME} font-mono disabled:cursor-not-allowed disabled:opacity-60 `
-                + (fieldErrors.slug ? 'border-red-500' : 'border-gray-600')
-              }
+              className={`${INPUT_CLASS_NAME} font-mono disabled:cursor-not-allowed disabled:opacity-60`}
             />
             <p id="post-slug-url" className="text-xs break-all text-gray-500">
               URL: /posts/{urlYear}/{values.slug || '…'}
@@ -1264,7 +1223,7 @@ export default function Editor({
               </span>
             )}
             <span aria-live="polite" className={isDirty ? 'text-amber-300' : ''}>
-              {isDirty ? '● 未保存の変更があります' : `最終保存: ${formatDateTime(lastSaved)}`}
+              {isDirty ? '● 未保存の変更があります' : `最終保存: ${formatShortDateTime(lastSaved)}`}
             </span>
             <button
               type="button"
@@ -1318,151 +1277,102 @@ export default function Editor({
       {/* 通知（画面下部にある保存・公開ボタンと重ならないよう、ヘッダーの下に表示する） */}
       {toast && (
         <div
-          role={toast.type === 'error' ? 'alert' : 'status'}
           className={
-            'fixed top-20 right-4 left-4 z-[70] flex items-start gap-3 rounded-lg border px-4 py-3 text-sm shadow-lg '
-            + 'sm:left-auto sm:max-w-sm md:top-24 '
-            + (toast.type === 'error'
-              ? 'border-red-500/50 bg-red-950 text-red-100'
-              : 'border-emerald-500/50 bg-emerald-950 text-emerald-100')
+            'fixed top-20 right-4 left-4 z-[70] rounded-lg shadow-lg sm:left-auto sm:max-w-sm md:top-24'
           }
         >
-          {toast.type === 'error'
-            ? <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden />
-            : <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden />}
-          <p className="min-w-0 flex-1 whitespace-pre-line">{toast.message}</p>
-          <button
-            type="button"
-            aria-label="通知を閉じる"
-            onClick={() => setToast(null)}
-            className="text-gray-400 hover:text-white"
+          <Alert
+            type={toast.type}
+            icon={toast.type === 'error' ? CircleAlert : CircleCheck}
+            isSolid
+            onClose={() => setToast(null)}
           >
-            <X className="h-4 w-4" aria-hidden />
-          </button>
+            <p className="whitespace-pre-line">{toast.message}</p>
+          </Alert>
         </div>
       )}
 
-      {/* レビューの依頼 */}
-      <Modal
-        isOpen={openedModal === 'review'}
-        onRequestClose={() => setOpenedModal(null)}
-        contentLabel="レビューの依頼"
-      >
-        {reviewOptions && (
-          <ReviewRequestForm
-            options={reviewOptions}
-            hasUnsavedChanges={isDirty}
-            onSubmit={submitReviewRequest}
-            onCancel={() => setOpenedModal(null)}
-          />
-        )}
-      </Modal>
+      {openedModal === 'review' && reviewOptions && (
+        <ReviewRequestModal
+          options={reviewOptions}
+          hasUnsavedChanges={isDirty}
+          onSubmit={submitReviewRequest}
+          onClose={() => setOpenedModal(null)}
+        />
+      )}
 
-      {/* 公開の確認 */}
-      <Modal
-        isOpen={openedModal === 'publish'}
-        onRequestClose={() => setOpenedModal(null)}
-        contentLabel={status === 'draft' ? '記事の公開' : '更新内容の公開'}
-      >
-        <div className="flex flex-col gap-3 text-sm">
-          <p>
-            「{values.title}」を{status === 'draft' ? '公開' : '更新'}します。よろしいですか？
-          </p>
-          {scheduledPublishAt && (
-            <p className="text-amber-300">
-              公開予約（{formatJstDateTime(scheduledPublishAt)}）は取り消され、すぐに公開されます。
+      {openedModal === 'publish' && (
+        <FormModal
+          title={status === 'draft' ? '記事の公開' : '更新内容の公開'}
+          submitLabel="公開する"
+          tone="save"
+          isSubmitting={false}
+          error={null}
+          submitsOnEnter={false}
+          onSubmit={publish}
+          onClose={() => setOpenedModal(null)}
+        >
+          <div className="flex flex-col gap-3 text-sm">
+            <p>
+              「{values.title}」を{status === 'draft' ? '公開' : '更新'}します。よろしいですか？
             </p>
-          )}
-          {values.isPrivate && (
-            <p className="text-red-300">「非公開にする」が有効なため、公開してもサイトには表示されません。</p>
-          )}
-          <p className="break-all text-gray-400">URL: /posts/{urlYear}/{values.slug}</p>
-          <label className="flex cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              checked={shouldShare}
-              onChange={(event) => setShouldShare(event.target.checked)}
-              className="h-4 w-4 accent-emerald-500"
-            />
-            公開後に X（旧Twitter）の投稿画面を開く
-          </label>
-          <div className="mt-2 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setOpenedModal(null)}
-              className="rounded bg-gray-600 px-4 py-2 hover:bg-gray-500"
-            >
-              キャンセル
-            </button>
-            <button
-              type="button"
-              onClick={publish}
-              className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
-            >
-              公開する
-            </button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* 公開の予約 */}
-      <Modal
-        isOpen={openedModal === 'schedule'}
-        onRequestClose={() => setOpenedModal(null)}
-        contentLabel="公開の予約"
-      >
-        <div className="flex flex-col gap-3 text-sm">
-          <p>「{values.title}」を、指定した日時に公開します。</p>
-          {scheduledPublishAt && (
-            <p className="text-blue-200">現在の予約: {formatJstDateTime(scheduledPublishAt)}</p>
-          )}
-          <label className="flex flex-col gap-1">
-            <span className="text-gray-300">公開日時（この端末のタイムゾーンで入力してください。日本では日本標準時）</span>
-            <input
-              type="datetime-local"
-              value={scheduleInput}
-              min={scheduleMinInput}
-              onChange={(event) => setScheduleInput(event.target.value)}
-              className={
-                'rounded border border-gray-600 bg-gray-900 px-3 py-2 text-gray-100 '
-                + 'focus:outline-none focus:ring-2 focus:ring-blue-500'
-              }
-            />
-          </label>
-          <p className="text-gray-400">
-            公開予約は、公開するまで記事を公開しません。内容を変更すると、予約は取り消されます。
-          </p>
-          <div className="mt-2 flex flex-wrap justify-end gap-2">
             {scheduledPublishAt && (
-              <button
-                type="button"
-                onClick={cancelSchedule}
-                className="rounded border border-red-500/60 px-4 py-2 text-red-200 hover:bg-red-950"
-              >
-                予約を取り消す
-              </button>
+              <p className="text-amber-300">
+                公開予約（{formatDateTime(scheduledPublishAt)}）は取り消され、すぐに公開されます。
+              </p>
             )}
-            <button
-              type="button"
-              onClick={() => setOpenedModal(null)}
-              className="rounded bg-gray-600 px-4 py-2 hover:bg-gray-500"
-            >
-              キャンセル
-            </button>
-            <button
-              type="button"
-              onClick={schedule}
-              disabled={!scheduleInput}
-              className={
-                'rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 '
-                + 'disabled:cursor-not-allowed disabled:opacity-50'
-              }
-            >
-              {scheduledPublishAt ? '予約を変更する' : '予約する'}
-            </button>
+            {values.isPrivate && (
+              <p className="text-red-300">「非公開にする」が有効なため、公開してもサイトには表示されません。</p>
+            )}
+            <p className="break-all text-gray-400">URL: /posts/{urlYear}/{values.slug}</p>
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={shouldShare}
+                onChange={(event) => setShouldShare(event.target.checked)}
+                className="h-4 w-4 accent-emerald-500"
+              />
+              公開後に X（旧Twitter）の投稿画面を開く
+            </label>
           </div>
-        </div>
-      </Modal>
+        </FormModal>
+      )}
+
+      {openedModal === 'schedule' && (
+        <FormModal
+          title="公開の予約"
+          submitLabel={scheduledPublishAt ? '予約を変更する' : '予約する'}
+          tone="save"
+          isSubmitting={false}
+          error={null}
+          isSubmitDisabled={!scheduleInput}
+          submitsOnEnter={false}
+          onSubmit={schedule}
+          onDelete={scheduledPublishAt ? () => void cancelSchedule() : undefined}
+          deleteLabel="予約を取り消す"
+          onClose={() => setOpenedModal(null)}
+        >
+          <div className="flex flex-col gap-3 text-sm">
+            <p>「{values.title}」を、指定した日時に公開します。</p>
+            {scheduledPublishAt && (
+              <p className="text-blue-200">現在の予約: {formatDateTime(scheduledPublishAt)}</p>
+            )}
+            <label className="flex flex-col gap-1">
+              <span className="text-gray-300">公開日時（この端末のタイムゾーンで入力してください。日本では日本標準時）</span>
+              <input
+                type="datetime-local"
+                value={scheduleInput}
+                min={scheduleMinInput}
+                onChange={(event) => setScheduleInput(event.target.value)}
+                className={`${INPUT_CLASS_NAME} focus:ring-blue-500!`}
+              />
+            </label>
+            <p className="text-gray-400">
+              公開予約は、公開するまで記事を公開しません。内容を変更すると、予約は取り消されます。
+            </p>
+          </div>
+        </FormModal>
+      )}
 
       <ShortcutHelpModal isOpen={openedModal === 'help'} onRequestClose={() => setOpenedModal(null)} />
 

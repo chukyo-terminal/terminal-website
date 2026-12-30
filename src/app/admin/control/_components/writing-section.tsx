@@ -1,9 +1,10 @@
 import Link from 'next/link';
 
+import RelativeTime from '@/components/elements/relative-time';
+
+import { Item, ItemList } from './item-list';
 import { PostStatusBadge, ScheduledBadge } from '../posts/_components/post-status-badge';
 import { ReviewProgress, ReviewStatusBadge } from '../reviews/_components/review-status';
-import { formatDateTime, formatRelativeTime } from '../posts/_lib/date-format';
-import { Item, ItemList } from './item-list';
 
 import type { JSX } from 'react';
 import type { UnpublishedPost } from '../_lib/dashboard-queries';
@@ -48,12 +49,7 @@ export default function WritingSection({ posts, userId, now }: {
                   </>
                 )}
               >
-                <span>
-                  更新{' '}
-                  <time dateTime={updatedAt.toISOString()} title={formatDateTime(updatedAt)}>
-                    {formatRelativeTime(updatedAt, now)}
-                  </time>
-                </span>
+                <span>更新 <RelativeTime date={updatedAt} now={now} /></span>
                 {review?.status === 'pending' && (
                   <ReviewProgress route={review.route} stage={review.stage} status={review.status} />
                 )}

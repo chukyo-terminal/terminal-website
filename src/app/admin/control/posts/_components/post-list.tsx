@@ -1,22 +1,27 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import {
-  CalendarDays, ExternalLink, FilePlus2, Images, MessageSquare, Plus, Search, SearchX, Tags, UserRound, X,
+  CalendarDays, ExternalLink, FilePlus2, Images, MessageSquare, Plus, Tags, UserRound,
 } from 'lucide-react';
 
-import { ReviewStatusBadge } from '../../reviews/_components/review-status';
+import { EmptyState, NoResults } from '@/components/elements/empty-state';
+import { FilterChips, FilterSelect, ResultCount, SearchInput } from '@/components/elements/list-filters';
+import RelativeTime from '@/components/elements/relative-time';
+import { PRIMARY_BUTTON_CLASS_NAME, SECONDARY_BUTTON_CLASS_NAME } from '@/styles/class-names';
+import { formatDate } from '@/utils/date';
+
 import { PostStatusBadge, PrivateBadge, ScheduledBadge } from './post-status-badge';
-import { formatDate, formatDateTime, formatRelativeTime } from '../_lib/date-format';
+import { ReviewStatusBadge } from '../../reviews/_components/review-status';
 import {
   DEFAULT_FILTERS, SORT_ORDERS, STATUS_FILTERS, countByStatus, filterAndSortPosts, hasActiveFilters,
   toSearchParameters,
 } from '../_lib/post-list';
 
 import type { JSX } from 'react';
-import type { PostListFilters, PostListItem, SortOrder } from '../_lib/post-list';
+import type { PostListFilters, PostListItem } from '../_lib/post-list';
 
 
 /**
@@ -35,34 +40,6 @@ const TAG_MANAGEMENT_PATH = '/admin/control/posts/tags';
  * 画像管理ページのパス。
  */
 const IMAGE_MANAGEMENT_PATH = '/admin/control/posts/images';
-
-
-/**
- * 補助的な操作ボタン（タグ管理・画像管理）の共通クラス。
- */
-const SECONDARY_BUTTON_CLASS_NAME = 'inline-flex items-center gap-2 rounded border border-gray-600 px-4 py-2 '
-  + 'font-medium text-gray-200 hover:border-gray-500 hover:bg-gray-800';
-
-
-/**
- * 主要な操作ボタン（新規投稿）の共通クラス。
- */
-const PRIMARY_BUTTON_CLASS_NAME = 'inline-flex items-center gap-2 rounded bg-emerald-600 px-4 py-2 font-medium '
-  + 'text-white hover:bg-emerald-700';
-
-
-/**
- * 一覧が空のときの表示の共通クラス。
- */
-const EMPTY_STATE_CLASS_NAME = 'flex flex-col items-center rounded-lg border border-dashed border-gray-700 px-6 '
-  + 'text-center';
-
-
-/**
- * セレクトボックスの共通クラス。
- */
-const SELECT_CLASS_NAME = 'w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-gray-200 '
-  + 'focus:outline-none focus:ring-2 focus:ring-emerald-500';
 
 
 /**
@@ -152,9 +129,7 @@ function PostCard({
         </span>
         <span>
           更新{' '}
-          <time dateTime={post.updatedAt.toISOString()} title={formatDateTime(post.updatedAt)}>
-            {formatRelativeTime(post.updatedAt, now)}
-          </time>
+          <RelativeTime date={post.updatedAt} now={now} />
         </span>
         <span className="font-mono break-all text-gray-600">{post.slug}</span>
         {isAdmin && (
@@ -203,7 +178,6 @@ type PostListProperties = {
  * @returns 投稿の一覧
  */
 export default function PostList({ posts, isAdmin, initialFilters, now }: PostListProperties): JSX.Element {
-  const searchInputReference = useRef<HTMLInputElement>(null);
   const [filters, setFilters] = useState(initialFilters);
 
   const authors = useMemo(() => {
@@ -211,7 +185,9 @@ export default function PostList({ posts, isAdmin, initialFilters, now }: PostLi
     for (const post of posts) {
       map.set(post.author.id, post.author.name);
     }
-    return [...map].map(([id, name]) => ({ id, name })).toSorted((a, b) => a.name.localeCompare(b.name, 'ja'));
+    return [...map]
+      .map(([id, name]) => ({ value: String(id), label: name }))
+      .toSorted((a, b) => a.label.localeCompare(b.label, 'ja'));
   }, [posts]);
 
   const tags = useMemo(() => {
@@ -242,20 +218,12 @@ export default function PostList({ posts, isAdmin, initialFilters, now }: PostLi
     globalThis.history.replaceState(null, '', query ? `?${query}` : globalThis.location.pathname);
   }
 
-  // 「/」キーで検索欄にフォーカスする
-  const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    const target = event.target as HTMLElement | null;
-    const isTyping = target?.closest('input, textarea, select, [contenteditable="true"]');
-    if (event.key === '/' && !isTyping && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault();
-      searchInputReference.current?.focus();
-    }
-  });
-  useEffect(() => {
-    const listener = (event: KeyboardEvent): void => handleKeyDown(event);
-    globalThis.addEventListener('keydown', listener);
-    return () => globalThis.removeEventListener('keydown', listener);
-  }, []);
+  /**
+   * 絞り込み条件を解除する（並び順は保つ）。
+   */
+  function clearFilters(): void {
+    updateFilters({ ...DEFAULT_FILTERS, sort: filters.sort });
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -290,12 +258,7 @@ export default function PostList({ posts, isAdmin, initialFilters, now }: PostLi
 
       {posts.length === 0 ? (
         // 投稿が1件もない場合
-        <div className={`${EMPTY_STATE_CLASS_NAME} gap-4 py-16`}>
-          <FilePlus2 className="h-10 w-10 text-gray-600" aria-hidden />
-          <div className="space-y-1">
-            <p className="font-medium text-gray-200">まだ投稿がありません</p>
-            <p className="text-sm text-gray-400">最初の記事を書いてみましょう。</p>
-          </div>
+        <EmptyState icon={FilePlus2} title="まだ投稿がありません" description="最初の記事を書いてみましょう。">
           <Link
             href={NEW_POST_PATH}
             className={`${PRIMARY_BUTTON_CLASS_NAME} text-sm`}
@@ -303,149 +266,61 @@ export default function PostList({ posts, isAdmin, initialFilters, now }: PostLi
             <Plus className="h-4 w-4" aria-hidden />
             新規投稿
           </Link>
-        </div>
+        </EmptyState>
       ) : (
         <>
           {/* 公開状態による絞り込み */}
-          <div
-            role="group"
-            aria-label="公開状態で絞り込む"
-            className={
-              '-mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0 '
-              + '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
-            }
-          >
-            {STATUS_FILTERS.map((filter) => {
-              const isSelected = filters.status === filter.value;
-              return (
-                <button
-                  key={filter.value}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => updateFilters({ status: filter.value })}
-                  className={
-                    'inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors '
-                    + (isSelected
-                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                      : 'border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200')
-                  }
-                >
-                  {filter.label}
-                  <span
-                    className={
-                      'rounded-full px-1.5 text-xs tabular-nums '
-                      + (isSelected ? 'bg-emerald-500/25 text-emerald-100' : 'bg-gray-800 text-gray-400')
-                    }
-                  >
-                    {statusCounts[filter.value]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <FilterChips
+            label="公開状態で絞り込む"
+            options={STATUS_FILTERS}
+            value={filters.status}
+            counts={statusCounts}
+            isScrollable
+            onChange={(status) => updateFilters({ status })}
+          />
 
           {/* キーワード・著者・タグ・並び順 */}
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_10rem_10rem_11rem]">
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500"
-                aria-hidden
-              />
-              <input
-                ref={searchInputReference}
-                type="search"
-                value={filters.query}
-                onChange={(event) => updateFilters({ query: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && filters.query !== '') {
-                    event.preventDefault();
-                    updateFilters({ query: '' });
-                  }
-                }}
-                placeholder="タイトル・説明・タグなどで検索"
-                aria-label="キーワードで検索"
-                className={
-                  'w-full rounded border border-gray-600 bg-gray-900 py-2 pr-16 pl-9 text-sm text-gray-200 '
-                  + 'placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 '
-                  + '[&::-webkit-search-cancel-button]:hidden'
-                }
-              />
-              <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
-                {filters.query === '' ? (
-                  <kbd
-                    title="「/」キーで検索欄に移動"
-                    className="hidden rounded border border-gray-600 px-1.5 font-mono text-xs text-gray-500 sm:inline"
-                  >
-                    /
-                  </kbd>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label="キーワードを消去"
-                    onClick={() => {
-                      updateFilters({ query: '' });
-                      searchInputReference.current?.focus();
-                    }}
-                    className="rounded p-1 text-gray-400 hover:bg-gray-700 hover:text-white"
-                  >
-                    <X className="h-4 w-4" aria-hidden />
-                  </button>
-                )}
-              </div>
-            </div>
+            <SearchInput
+              value={filters.query}
+              placeholder="タイトル・説明・タグなどで検索"
+              hasShortcut
+              onChange={(query) => updateFilters({ query })}
+            />
             <div className="grid grid-cols-2 gap-3 md:contents">
-              <select
-                aria-label="著者で絞り込む"
+              <FilterSelect
+                label="著者で絞り込む"
+                options={[{ value: '', label: 'すべての著者' }, ...authors]}
                 value={filters.author}
-                onChange={(event) => updateFilters({ author: event.target.value })}
-                className={SELECT_CLASS_NAME}
-              >
-                <option value="">すべての著者</option>
-                {authors.map((author) => (
-                  <option key={author.id} value={String(author.id)}>{author.name}</option>
-                ))}
-              </select>
-              <select
-                aria-label="タグで絞り込む"
+                onChange={(author) => updateFilters({ author })}
+              />
+              <FilterSelect
+                label="タグで絞り込む"
+                options={[
+                  { value: '', label: 'すべてのタグ' },
+                  ...(isUnknownTag ? [{ value: filters.tag, label: `#${filters.tag}` }] : []),
+                  ...tags.map((tag) => ({ value: tag.slug, label: `#${tag.name}（${tag.count}）` })),
+                ]}
                 value={filters.tag}
-                onChange={(event) => updateFilters({ tag: event.target.value })}
-                className={SELECT_CLASS_NAME}
-              >
-                <option value="">すべてのタグ</option>
-                {isUnknownTag && <option value={filters.tag}>#{filters.tag}</option>}
-                {tags.map((tag) => (
-                  <option key={tag.slug} value={tag.slug}>#{tag.name}（{tag.count}）</option>
-                ))}
-              </select>
-              <select
-                aria-label="並び順"
+                onChange={(tag) => updateFilters({ tag })}
+              />
+              <FilterSelect
+                label="並び順"
+                options={SORT_ORDERS}
                 value={filters.sort}
-                onChange={(event) => updateFilters({ sort: event.target.value as SortOrder })}
-                className={`${SELECT_CLASS_NAME} col-span-2 md:col-span-1`}
-              >
-                {SORT_ORDERS.map((order) => (
-                  <option key={order.value} value={order.value}>{order.label}</option>
-                ))}
-              </select>
+                className="col-span-2 md:col-span-1"
+                onChange={(sort) => updateFilters({ sort })}
+              />
             </div>
           </div>
 
           {/* 件数 */}
-          <div className="flex flex-wrap items-center gap-3 text-sm text-gray-400" aria-live="polite">
-            <span>
-              {isFiltered ? `${posts.length}件中 ${visiblePosts.length}件を表示` : `${visiblePosts.length}件`}
-            </span>
-            {isFiltered && (
-              <button
-                type="button"
-                onClick={() => updateFilters({ ...DEFAULT_FILTERS, sort: filters.sort })}
-                className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-                条件をクリア
-              </button>
-            )}
-          </div>
+          <ResultCount
+            total={posts.length}
+            visible={visiblePosts.length}
+            isFiltered={isFiltered}
+            onClear={clearFilters}
+          />
 
           {visiblePosts.length > 0 ? (
             <ul className="flex flex-col gap-3">
@@ -461,17 +336,7 @@ export default function PostList({ posts, isAdmin, initialFilters, now }: PostLi
             </ul>
           ) : (
             // 条件に一致する投稿がない場合
-            <div className={`${EMPTY_STATE_CLASS_NAME} gap-3 py-12`}>
-              <SearchX className="h-8 w-8 text-gray-600" aria-hidden />
-              <p className="text-gray-300">条件に一致する投稿はありません</p>
-              <button
-                type="button"
-                onClick={() => updateFilters({ ...DEFAULT_FILTERS, sort: filters.sort })}
-                className="text-sm text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                条件をクリア
-              </button>
-            </div>
+            <NoResults itemName="投稿" onClear={clearFilters} />
           )}
         </>
       )}

@@ -1,15 +1,10 @@
-import { formatDateTime } from '../_lib/date-format';
+import Badge from '@/components/elements/badge';
+import { formatDateTime } from '@/utils/date';
+
 import { POST_STATUS_BADGES, PRIVATE_BADGE } from '../_lib/post-status';
 
 import type { JSX } from 'react';
 import type { PostStatus } from '../_lib/post-status';
-
-
-/**
- * バッジの共通クラス。
- */
-const BADGE_CLASS_NAME = 'inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs '
-  + 'whitespace-nowrap';
 
 
 /**
@@ -20,7 +15,7 @@ const BADGE_CLASS_NAME = 'inline-flex shrink-0 items-center rounded-full border 
  */
 export function PostStatusBadge({ status }: { status: PostStatus }): JSX.Element {
   const badge = POST_STATUS_BADGES[status];
-  return <span className={`${BADGE_CLASS_NAME} ${badge.className}`}>{badge.label}</span>;
+  return <Badge className={badge.className}>{badge.label}</Badge>;
 }
 
 
@@ -30,7 +25,7 @@ export function PostStatusBadge({ status }: { status: PostStatus }): JSX.Element
  * @returns バッジ
  */
 export function PrivateBadge(): JSX.Element {
-  return <span className={`${BADGE_CLASS_NAME} ${PRIVATE_BADGE.className}`}>{PRIVATE_BADGE.label}</span>;
+  return <Badge className={PRIVATE_BADGE.className}>{PRIVATE_BADGE.label}</Badge>;
 }
 
 
@@ -40,10 +35,14 @@ export function PrivateBadge(): JSX.Element {
  * @param properties - プロパティ
  * @returns バッジ
  */
-export function ScheduledBadge({ scheduledAt }: { scheduledAt: Date }): JSX.Element {
+export function ScheduledBadge({ scheduledAt, isSentence = false }: {
+  scheduledAt: Date;
+  /** 「…に公開」と、文にして表示するかどうか */
+  isSentence?: boolean;
+}): JSX.Element {
   return (
-    <span className={`${BADGE_CLASS_NAME} border-blue-500/60 text-blue-200`}>
-      予約中: {formatDateTime(scheduledAt)}
-    </span>
+    <Badge className="border-blue-500/60 text-blue-200">
+      予約中: {formatDateTime(scheduledAt)}{isSentence && ' に公開'}
+    </Badge>
   );
 }

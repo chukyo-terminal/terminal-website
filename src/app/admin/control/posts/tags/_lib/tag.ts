@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
+import { normalizeForSearch, trimUnprintableCharacters } from '@/utils/string';
+
 import { SLUG_PATTERN, TAG_NAME_MAX_LENGTH } from '../../[postId]/_lib/post-form';
-import { cleanTagName, normalizeForSearch } from '../../[postId]/_lib/tags';
-import { trimUnprintableCharacters } from '@/utils/string';
+import { cleanTagName } from '../../[postId]/_lib/tags';
 
 
 /**

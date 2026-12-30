@@ -1,55 +1,31 @@
 'use client';
 
-import Link from 'next/link';
 import { useId, useMemo, useState } from 'react';
 
 import {
-  ArrowLeft, CornerDownRight, ExternalLink, Eye, EyeOff, LoaderCircle, Mail, MessageSquare, Pen, RefreshCw, Reply,
-  Search, SearchX, ThumbsDown, ThumbsUp, Trash2, X,
+  CornerDownRight, Eye, EyeOff, LoaderCircle, Mail, MessageSquare, Pen, RefreshCw, Reply, ThumbsDown, ThumbsUp, Trash2,
 } from 'lucide-react';
 
-import Modal from '@/components/elements/modal';
-import { formatDateTime, formatRelativeTime } from '../../../_lib/date-format';
+import Alert from '@/components/elements/alert';
+import BackLink from '@/components/elements/back-link';
+import { EmptyState, NoResults } from '@/components/elements/empty-state';
+import { DeleteModal } from '@/components/elements/form-modal';
+import { FilterChips, FilterSelect, ResultCount, SearchInput } from '@/components/elements/list-filters';
+import NewTabLink from '@/components/elements/new-tab-link';
+import RelativeTime from '@/components/elements/relative-time';
+import { ACTION_BUTTON_CLASS_NAME, INPUT_CLASS_NAME, PRIMARY_BUTTON_CLASS_NAME } from '@/styles/class-names';
+import { formatDateTime } from '@/utils/date';
+import { COMMENT_MAX_LENGTH, ReplyContentSchema, getCommentAuthorName, needsReply } from '@/utils/post-feedback';
+
 import {
   COMMENT_SORT_ORDERS, COMMENT_STATUS_FILTERS, DEFAULT_COMMENT_FILTERS, countByCommentStatus, filterAndSortComments,
   formatVisitorTag,
 } from '../_lib/comment-list';
-import { COMMENT_MAX_LENGTH, ReplyContentSchema, getCommentAuthorName, needsReply } from '@/utils/post-feedback';
 
 import type { JSX, ReactNode } from 'react';
-import type { CommentListFilters, CommentSortOrder } from '../_lib/comment-list';
-import type { ManagedComment, ManagedCommentAuthor, ManagedReply, RatingSummary } from '@/utils/post-feedback';
 import type { ActionResult } from '@/types';
-
-
-/**
- * 入力欄の共通クラス。
- */
-const INPUT_CLASS_NAME = 'w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-gray-100 '
-  + 'placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60';
-
-
-/**
- * 一覧が空のときの表示の共通クラス。
- */
-const EMPTY_STATE_CLASS_NAME = 'flex flex-col items-center rounded-lg border border-dashed border-gray-700 px-6 '
-  + 'text-center';
-
-
-/**
- * コメントの操作ボタンの共通クラス。
- */
-const ACTION_BUTTON_CLASS_NAME = 'inline-flex items-center gap-1.5 rounded border border-gray-700 px-2.5 py-1 '
-  + 'text-sm text-gray-300 hover:border-gray-500 hover:bg-gray-800 hover:text-white '
-  + 'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent';
-
-
-/**
- * 主要な操作ボタンの共通クラス。
- */
-const PRIMARY_BUTTON_CLASS_NAME = 'inline-flex items-center gap-1.5 rounded bg-emerald-600 px-3 py-1.5 text-sm '
-  + 'font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 '
-  + 'disabled:hover:bg-emerald-600';
+import type { ManagedComment, ManagedCommentAuthor, ManagedReply, RatingSummary } from '@/utils/post-feedback';
+import type { CommentListFilters } from '../_lib/comment-list';
 
 
 /**
@@ -123,7 +99,7 @@ function ReplyEditor({
         disabled={isBusy}
         // 返信フォームを開いたらすぐに入力できるようにする
         autoFocus
-        className={`${INPUT_CLASS_NAME} resize-y`}
+        className={`${INPUT_CLASS_NAME} resize-y text-sm disabled:opacity-60`}
       />
       <div className="flex flex-wrap items-center justify-end gap-2">
         {error && <p role="alert" className="mr-auto text-sm text-red-400">{error}</p>}
@@ -135,7 +111,7 @@ function ReplyEditor({
           type="button"
           onClick={() => void submit()}
           disabled={isBusy || value.trim() === ''}
-          className={PRIMARY_BUTTON_CLASS_NAME}
+          className={`${PRIMARY_BUTTON_CLASS_NAME} text-sm`}
         >
           {isBusy && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
           {submitLabel}
@@ -277,13 +253,7 @@ function CommentEntry({
     <article id={`comment-${entry.id}`} className="flex scroll-mt-24 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <AuthorLabel author={entry.author} />
-        <time
-          dateTime={entry.createdAt.toISOString()}
-          title={formatDateTime(entry.createdAt)}
-          className="text-xs text-gray-500"
-        >
-          {formatRelativeTime(entry.createdAt, now)}
-        </time>
+        <RelativeTime date={entry.createdAt} now={now} className="text-xs text-gray-500" />
         {entry.isEdited && (
           <span className="text-xs text-gray-500" title={`${formatDateTime(entry.updatedAt)} に編集`}>（編集済み）</span>
         )}
@@ -440,7 +410,22 @@ export default function CommentManager({
   const visibleComments = useMemo(() => filterAndSortComments(comments, filters), [comments, filters]);
   const statusCounts = useMemo(() => countByCommentStatus(comments, filters.query), [comments, filters.query]);
   const isFiltered = filters.query.trim() !== '' || filters.status !== 'all';
-  const editPath = `/admin/control/posts/${postId}`;
+
+  /**
+   * 表示条件を変更する。
+   *
+   * @param changes - 変更する条件
+   */
+  function updateFilters(changes: Partial<CommentListFilters>): void {
+    setFilters((previous) => ({ ...previous, ...changes }));
+  }
+
+  /**
+   * 絞り込み条件を解除する（並び順は保つ）。
+   */
+  function clearFilters(): void {
+    setFilters({ ...DEFAULT_COMMENT_FILTERS, sort: filters.sort });
+  }
 
   /**
    * コメントを操作し、成功した場合は一覧を更新する。
@@ -470,26 +455,6 @@ export default function CommentManager({
       return false;
     } finally {
       setBusyKey(null);
-    }
-  }
-
-  /**
-   * 削除の確認で「削除する」が押されたときに、コメントを削除する。
-   */
-  async function confirmDelete(): Promise<void> {
-    if (!deleteTarget) {
-      return;
-    }
-    const { id } = deleteTarget.entry;
-    const isSucceeded = await run(`comment:${id}`, () => onDelete(id));
-    if (isSucceeded) {
-      setDeleteTarget(null);
-      if (editingId === id) {
-        setEditingId(null);
-      }
-      if (replyingTo === id) {
-        setReplyingTo(null);
-      }
     }
   }
 
@@ -563,10 +528,7 @@ export default function CommentManager({
       {/* ヘッダー */}
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Link href={editPath} className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-emerald-400">
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            投稿編集
-          </Link>
+          <BackLink href={`/admin/control/posts/${postId}`}>投稿編集</BackLink>
           <h1 className="text-2xl">コメント管理</h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:ml-auto">
             <button
@@ -578,17 +540,7 @@ export default function CommentManager({
               <RefreshCw className={`h-4 w-4 ${busyKey === 'reload' ? 'animate-spin' : ''}`} aria-hidden />
               再読み込み
             </button>
-            {publicPath && (
-              <a
-                href={publicPath}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-sm text-emerald-400 hover:underline"
-              >
-                公開ページを表示
-                <ExternalLink className="h-4 w-4" aria-hidden />
-              </a>
-            )}
+            {publicPath && <NewTabLink href={publicPath}>公開ページを表示</NewTabLink>}
           </div>
         </div>
         <p className="text-sm break-words text-gray-400">
@@ -604,116 +556,56 @@ export default function CommentManager({
 
       <RatingSummaryCard summary={ratingSummary} />
 
-      {error && !deleteTarget && (
-        <div
-          role="alert"
-          className={
-            'flex items-start gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200'
-          }
-        >
-          <p className="min-w-0 flex-1">{error}</p>
-          <button
-            type="button"
-            onClick={() => setError(null)}
-            aria-label="閉じる"
-            className="rounded p-0.5 hover:bg-red-500/20"
-          >
-            <X className="h-4 w-4" aria-hidden />
-          </button>
-        </div>
+      {error && (
+        <Alert type="error" closeLabel="閉じる" onClose={() => setError(null)}>
+          <p>{error}</p>
+        </Alert>
       )}
 
       {comments.length === 0 ? (
-        <div className={`${EMPTY_STATE_CLASS_NAME} gap-3 py-16`}>
-          <MessageSquare className="h-10 w-10 text-gray-600" aria-hidden />
-          <p className="font-medium text-gray-200">まだコメントはありません</p>
-          <p className="text-sm text-gray-400">記事のページの最下部から、訪問者がコメントを投稿できます。</p>
-        </div>
+        <EmptyState
+          isEvenlySpaced
+          icon={MessageSquare}
+          title="まだコメントはありません"
+          description="記事のページの最下部から、訪問者がコメントを投稿できます。"
+        />
       ) : (
         <>
           {/* 状態による絞り込み */}
-          <div
-            role="group"
-            aria-label="状態で絞り込む"
-            className={
-              '-mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0 '
-              + '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
-            }
-          >
-            {COMMENT_STATUS_FILTERS.map((filter) => {
-              const isSelected = filters.status === filter.value;
-              return (
-                <button
-                  key={filter.value}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => setFilters({ ...filters, status: filter.value })}
-                  className={
-                    'inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors '
-                    + (isSelected
-                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                      : 'border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200')
-                  }
-                >
-                  {filter.label}
-                  <span
-                    className={
-                      'rounded-full px-1.5 text-xs tabular-nums '
-                      + (isSelected ? 'bg-emerald-500/25 text-emerald-100' : 'bg-gray-800 text-gray-400')
-                    }
-                  >
-                    {statusCounts[filter.value]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <FilterChips
+            label="状態で絞り込む"
+            options={COMMENT_STATUS_FILTERS}
+            value={filters.status}
+            counts={statusCounts}
+            isScrollable
+            onChange={(status) => updateFilters({ status })}
+          />
 
           {/* キーワード・並び順 */}
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]">
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500"
-                aria-hidden
-              />
-              <input
-                type="search"
-                value={filters.query}
-                onChange={(event) => setFilters({ ...filters, query: event.target.value })}
-                placeholder="名前・メールアドレス・コメントで検索"
-                aria-label="キーワードで検索"
-                className={`${INPUT_CLASS_NAME} pl-9`}
-              />
-            </div>
-            <select
-              aria-label="並び順"
+            <SearchInput
+              value={filters.query}
+              placeholder="名前・メールアドレス・コメントで検索"
+              isClearable={false}
+              className="text-gray-100!"
+              onChange={(query) => updateFilters({ query })}
+            />
+            <FilterSelect
+              label="並び順"
+              options={COMMENT_SORT_ORDERS}
+              className="text-gray-100!"
               value={filters.sort}
-              onChange={(event) => setFilters({ ...filters, sort: event.target.value as CommentSortOrder })}
-              className={INPUT_CLASS_NAME}
-            >
-              {COMMENT_SORT_ORDERS.map((order) => (
-                <option key={order.value} value={order.value}>{order.label}</option>
-              ))}
-            </select>
+              onChange={(sort) => updateFilters({ sort })}
+            />
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-sm text-gray-400" aria-live="polite">
-            <span>
-              {isFiltered
-                ? `${comments.length}スレッド中 ${visibleComments.length}スレッドを表示`
-                : `${comments.length}スレッド`}
-            </span>
-            {isFiltered && (
-              <button
-                type="button"
-                onClick={() => setFilters({ ...DEFAULT_COMMENT_FILTERS, sort: filters.sort })}
-                className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-                条件をクリア
-              </button>
-            )}
-          </div>
+          <ResultCount
+            total={comments.length}
+            visible={visibleComments.length}
+            unit="スレッド"
+            isFiltered={isFiltered}
+            onClear={clearFilters}
+          />
 
           {visibleComments.length > 0 ? (
             <ul className="flex flex-col gap-3">
@@ -750,76 +642,43 @@ export default function CommentManager({
               ))}
             </ul>
           ) : (
-            <div className={`${EMPTY_STATE_CLASS_NAME} gap-3 py-12`}>
-              <SearchX className="h-8 w-8 text-gray-600" aria-hidden />
-              <p className="text-gray-300">条件に一致するコメントはありません</p>
-              <button
-                type="button"
-                onClick={() => setFilters({ ...DEFAULT_COMMENT_FILTERS, sort: filters.sort })}
-                className="text-sm text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                条件をクリア
-              </button>
-            </div>
+            <NoResults itemName="コメント" onClear={clearFilters} />
           )}
         </>
       )}
 
-      {/* 削除の確認 */}
-      <Modal
-        isOpen={deleteTarget !== null}
-        onRequestClose={() => {
-          if (busyKey === null) {
+      {deleteTarget && (
+        <DeleteModal
+          title={deleteTarget.isThread ? 'コメントを削除' : '返信を削除'}
+          fallbackMessage="操作に失敗しました。通信環境を確認して、再度お試しください。"
+          submitLabel="削除する"
+          quote={deleteTarget.entry.content}
+          onSubmit={async () => {
+            const { id } = deleteTarget.entry;
+            const result = await onDelete(id);
+            if (!result.ok) {
+              return result.error;
+            }
+            setComments(result.data);
+            setNow(new Date());
             setDeleteTarget(null);
-            setError(null);
-          }
-        }}
-        contentLabel={deleteTarget?.isThread === false ? '返信を削除' : 'コメントを削除'}
-      >
-        {deleteTarget && (
-          <div className="flex flex-col gap-4">
-            <p className="text-sm text-gray-300">
-              {describeDeletion(deleteTarget)}
-              {deleteTarget.entry.author.type === 'visitor'
-                && '公開ページに表示しないだけであれば、「非表示にする」を使用してください。'}
-            </p>
-            <blockquote
-              className={
-                'max-h-40 overflow-y-auto rounded border-l-2 border-gray-600 bg-gray-900/60 px-3 py-2 text-sm '
-                + 'whitespace-pre-wrap break-words text-gray-400'
-              }
-            >
-              {deleteTarget.entry.content}
-            </blockquote>
-            {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setDeleteTarget(null);
-                  setError(null);
-                }}
-                disabled={busyKey !== null}
-                className="rounded px-4 py-2 text-gray-300 hover:bg-gray-700 disabled:opacity-60"
-              >
-                キャンセル
-              </button>
-              <button
-                type="button"
-                onClick={() => void confirmDelete()}
-                disabled={busyKey !== null}
-                className={
-                  'inline-flex items-center gap-2 rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700 '
-                  + 'disabled:opacity-60'
-                }
-              >
-                {busyKey !== null && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
-                削除する
-              </button>
-            </div>
-          </div>
-        )}
-      </Modal>
+            if (editingId === id) {
+              setEditingId(null);
+            }
+            if (replyingTo === id) {
+              setReplyingTo(null);
+            }
+            return null;
+          }}
+          onClose={() => setDeleteTarget(null)}
+        >
+          <p className="text-sm text-gray-300">
+            {describeDeletion(deleteTarget)}
+            {deleteTarget.entry.author.type === 'visitor'
+              && '公開ページに表示しないだけであれば、「非表示にする」を使用してください。'}
+          </p>
+        </DeleteModal>
+      )}
     </div>
   );
 }

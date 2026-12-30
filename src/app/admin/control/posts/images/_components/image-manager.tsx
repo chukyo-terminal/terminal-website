@@ -4,65 +4,35 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
-import {
-  ArrowLeft, CircleAlert, CircleCheck, ExternalLink, ImageIcon, ImageUp, LoaderCircle, Search, SearchX, Trash2,
-  TriangleAlert, X,
-} from 'lucide-react';
-import ReactModal from 'react-modal';
+import { CircleAlert, CircleCheck, ImageIcon, ImageUp, LoaderCircle, Trash2 } from 'lucide-react';
 
+import Alert from '@/components/elements/alert';
+import BackLink from '@/components/elements/back-link';
+import Callout from '@/components/elements/callout';
 import CopyButton from '@/components/elements/copy-button';
-import Modal from '@/components/elements/modal';
+import { EmptyState, NoResults } from '@/components/elements/empty-state';
+import { DeleteModal } from '@/components/elements/form-modal';
+import FullScreenDialog, { DialogHeader } from '@/components/elements/full-screen-dialog';
+import IconButton from '@/components/elements/icon-button';
+import { FilterChips, FilterSelect, ResultCount, SearchInput } from '@/components/elements/list-filters';
+import NewTabLink from '@/components/elements/new-tab-link';
+import { ICON_BUTTON_CLASS_NAME, PRIMARY_BUTTON_CLASS_NAME } from '@/styles/class-names';
+import { formatDateTime } from '@/utils/date';
 import {
-  IMAGE_ACCEPT, MAX_IMAGE_FILES_PER_UPLOAD, MAX_IMAGE_FILE_SIZE, formatFileSize, getImagePath, toImageMarkdown,
-  uploadImageFiles, validateImageFile,
+  IMAGE_ACCEPT, MAX_IMAGE_FILES_PER_UPLOAD, MAX_IMAGE_FILE_SIZE, formatFileSize, getImagePath, hasFiles,
+  toImageMarkdown, uploadImageFiles, validateImageFile,
 } from '@/utils/images';
 
-import { formatDateTime } from '../../_lib/date-format';
+import ImageThumbnail, { CHECKERBOARD_STYLE } from '../../_components/image-thumbnail';
 import {
   DEFAULT_IMAGE_FILTERS, IMAGE_SORT_ORDERS, USAGE_FILTERS, countByUsage, filterAndSortImages, formatImageType,
   getImageUsageStatus,
 } from '../_lib/image';
 
-import type { CSSProperties, JSX, ReactNode } from 'react';
-import type { ImageListFilters, ImageSortOrder, ManagedImage } from '../_lib/image';
-import type { UploadImageAction } from '@/utils/images';
+import type { JSX, ReactNode } from 'react';
 import type { ActionResult } from '@/types';
-
-
-/**
- * 主要な操作ボタン（画像のアップロード）の共通クラス。
- */
-const PRIMARY_BUTTON_CLASS_NAME = 'inline-flex items-center gap-2 rounded bg-emerald-600 px-4 py-2 font-medium '
-  + 'text-white hover:bg-emerald-700';
-
-
-/**
- * モーダル内のボタンの共通クラス。
- */
-const MODAL_BUTTON_CLASS_NAME = 'rounded px-4 py-2 disabled:cursor-not-allowed disabled:opacity-60';
-
-
-/**
- * 一覧が空のときの表示の共通クラス。
- */
-const EMPTY_STATE_CLASS_NAME = 'flex flex-col items-center rounded-lg border border-dashed border-gray-700 px-6 '
-  + 'text-center';
-
-
-/**
- * カードの操作ボタンの共通クラス。
- */
-const CARD_BUTTON_CLASS_NAME = 'rounded p-1.5 text-gray-400 transition-colors hover:bg-gray-700';
-
-
-/**
- * 透過した画像を見やすくするための、市松模様の背景。
- */
-const CHECKERBOARD_STYLE: CSSProperties = {
-  backgroundColor: '#111827',
-  backgroundImage: 'conic-gradient(#1f2937 25%, transparent 0 50%, #1f2937 0 75%, transparent 0)',
-  backgroundSize: '16px 16px',
-};
+import type { UploadImageAction } from '@/utils/images';
+import type { ImageListFilters, ManagedImage } from '../_lib/image';
 
 
 /**
@@ -96,15 +66,6 @@ type UploadSummary = {
   uploadedCount: number;
   errors: string[];
 };
-
-
-/**
- * ドラッグしているものにファイルが含まれるかどうかを判定する。
- *
- * @param event - ドラッグのイベント
- * @returns ファイルが含まれる場合は `true`
- */
-const hasFiles = (event: DragEvent): boolean => event.dataTransfer?.types.includes('Files') ?? false;
 
 
 /**
@@ -149,43 +110,6 @@ function UsageBadge({ image }: { image: ManagedImage }): JSX.Element {
       return <span className={`${baseClassName} bg-gray-700/60 text-gray-400`}>未使用</span>;
     }
   }
-}
-
-
-/**
- * アップロードの結果の通知。
- *
- * @param properties - プロパティ
- * @returns 通知
- */
-function UploadNotice({
-  type,
-  onClose,
-  children,
-}: {
-  type: 'success' | 'error';
-  onClose: () => void;
-  children: ReactNode;
-}): JSX.Element {
-  return (
-    <div
-      role={type === 'error' ? 'alert' : 'status'}
-      className={
-        'flex items-start gap-3 rounded-lg border px-4 py-3 text-sm '
-        + (type === 'error'
-          ? 'border-red-500/40 bg-red-500/10 text-red-100'
-          : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-100')
-      }
-    >
-      {type === 'error'
-        ? <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden />
-        : <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden />}
-      <div className="min-w-0 flex-1 space-y-1">{children}</div>
-      <button type="button" aria-label="通知を閉じる" onClick={onClose} className="text-gray-400 hover:text-white">
-        <X className="h-4 w-4" aria-hidden />
-      </button>
-    </div>
-  );
 }
 
 
@@ -258,29 +182,8 @@ function ImageDetailDialog({
   const imagePath = getImagePath(image.id);
 
   return (
-    <ReactModal
-      isOpen={true}
-      onRequestClose={onRequestClose}
-      contentLabel={`画像の詳細: ${image.fileName}`}
-      className={
-        'fixed inset-2 flex flex-col overflow-hidden rounded-lg bg-gray-800 shadow-lg outline-none '
-        + 'sm:inset-6 lg:inset-x-16 lg:inset-y-10'
-      }
-      overlayClassName="fixed inset-0 z-[100] bg-[rgba(55,65,81,0.8)]"
-      ariaHideApp={false}
-    >
-      <div className="flex items-center gap-3 border-b border-gray-700 px-4 py-3">
-        <ImageIcon className="h-5 w-5 shrink-0 text-emerald-400" aria-hidden />
-        <h2 className="min-w-0 flex-1 truncate text-lg font-bold" title={image.fileName}>{image.fileName}</h2>
-        <button
-          type="button"
-          aria-label="画像の詳細を閉じる"
-          onClick={onRequestClose}
-          className="rounded p-1 text-gray-400 hover:bg-gray-700 hover:text-white"
-        >
-          <X className="h-5 w-5" aria-hidden />
-        </button>
-      </div>
+    <FullScreenDialog label={`画像の詳細: ${image.fileName}`} onRequestClose={onRequestClose}>
+      <DialogHeader icon={ImageIcon} title={image.fileName} closeLabel="画像の詳細を閉じる" onClose={onRequestClose} />
       <div
         className={
           'flex min-h-0 flex-1 flex-col overflow-y-auto '
@@ -325,15 +228,7 @@ function ImageDetailDialog({
           <div className="flex flex-col gap-3">
             <CopyableField label="Markdown" value={toImageMarkdown(image)} />
             <CopyableField label="URL" value={getImageUrl(image.id)} />
-            <a
-              href={imagePath}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 self-start text-sm text-emerald-400 hover:underline"
-            >
-              元の画像を新しいタブで開く
-              <ExternalLink className="h-4 w-4" aria-hidden />
-            </a>
+            <NewTabLink href={imagePath}>元の画像を新しいタブで開く</NewTabLink>
           </div>
 
           <section aria-labelledby="image-usages-heading" className="flex flex-col gap-2">
@@ -380,116 +275,7 @@ function ImageDetailDialog({
           )}
         </div>
       </div>
-    </ReactModal>
-  );
-}
-
-
-/**
- * 画像の削除モーダル。
- *
- * @param properties - プロパティ
- * @returns モーダルの要素
- */
-function DeleteImageModal({
-  image,
-  onSubmit,
-  onClose,
-}: {
-  image: ManagedImage;
-  /** 送信処理。失敗した場合はエラーメッセージを返す */
-  onSubmit: () => Promise<string | null>;
-  onClose: () => void;
-}): JSX.Element {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  return (
-    <Modal
-      isOpen={true}
-      onRequestClose={() => {
-        if (!isSubmitting) {
-          onClose();
-        }
-      }}
-      contentLabel="画像の削除"
-    >
-      <form
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (isSubmitting) {
-            return;
-          }
-          setIsSubmitting(true);
-          setError(null);
-          try {
-            setError(await onSubmit());
-          } catch (e) {
-            console.error('Failed to delete image:', e);
-            setError('画像の削除に失敗しました。');
-          } finally {
-            setIsSubmitting(false);
-          }
-        }}
-        className="flex flex-col gap-4"
-      >
-        <div className="flex items-center gap-3">
-          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded" style={CHECKERBOARD_STYLE}>
-            <Image
-              src={getImagePath(image.id)}
-              alt=""
-              fill
-              sizes="64px"
-              unoptimized={image.mimeType === 'image/gif'}
-              draggable={false}
-              className="object-cover"
-            />
-          </div>
-          <p className="min-w-0 text-sm">
-            <span className="block truncate font-medium" title={image.fileName}>{image.fileName}</span>
-            <span className="text-gray-400">を削除します。この操作は元に戻せません。</span>
-          </p>
-        </div>
-        {image.usages.length > 0 ? (
-          <div className="flex gap-2 rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            <div className="min-w-0 space-y-1">
-              <p>
-                この画像は次の記事で使用されています。削除すると、これらの記事（過去の版を含む）で画像が表示されなくなります。
-              </p>
-              <ul className="list-disc pl-5 text-red-200/90">
-                {image.usages.map((usage) => (
-                  <li key={usage.postId} className="break-all">
-                    {usage.title}
-                    {!usage.isInLatestVersion && '（過去の版のみ）'}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        ) : (
-          <p className="text-sm text-gray-400">この画像はどの記事でも使用されていません。</p>
-        )}
-        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-        <div className="mt-2 flex justify-end gap-2">
-          <button
-            type="button"
-            className={`${MODAL_BUTTON_CLASS_NAME} bg-gray-600 hover:bg-gray-500`}
-            disabled={isSubmitting}
-            onClick={onClose}
-          >
-            キャンセル
-          </button>
-          <button
-            type="submit"
-            className={`${MODAL_BUTTON_CLASS_NAME} bg-red-600 text-white hover:bg-red-700`}
-            disabled={isSubmitting}
-          >
-            削除
-          </button>
-        </div>
-      </form>
-    </Modal>
+    </FullScreenDialog>
   );
 }
 
@@ -528,15 +314,10 @@ function ImageCard({
         className="relative block aspect-square w-full overflow-hidden focus:outline-none"
         style={CHECKERBOARD_STYLE}
       >
-        <Image
-          src={getImagePath(image.id)}
-          alt=""
-          fill
+        <ImageThumbnail
+          image={image}
           sizes={THUMBNAIL_SIZES}
-          // GIF（アニメーションの可能性がある）は最適化できないため、そのまま表示する
-          unoptimized={image.mimeType === 'image/gif'}
-          draggable={false}
-          className="object-cover transition-transform duration-200 hover:scale-[1.03]"
+          className="transition-transform duration-200 hover:scale-[1.03]"
         />
         {isNew && (
           <span
@@ -558,18 +339,16 @@ function ImageCard({
               text={toImageMarkdown(image)}
               label="Markdown をコピー"
               isIconOnly
-              className={`${CARD_BUTTON_CLASS_NAME} hover:text-white`}
+              className={`${ICON_BUTTON_CLASS_NAME} hover:text-white`}
             />
             {onDelete && (
-              <button
-                type="button"
-                aria-label={`画像「${image.fileName}」を削除`}
+              <IconButton
+                icon={Trash2}
+                label={`画像「${image.fileName}」を削除`}
                 title="削除"
+                isDanger
                 onClick={onDelete}
-                className={`${CARD_BUTTON_CLASS_NAME} hover:text-red-400`}
-              >
-                <Trash2 className="h-4 w-4" aria-hidden />
-              </button>
+              />
             )}
           </div>
         </div>
@@ -601,7 +380,6 @@ export default function ImageManager({
   onUpload,
   onDelete,
 }: ImageManagerProperties): JSX.Element {
-  const searchInputReference = useRef<HTMLInputElement>(null);
   const fileInputReference = useRef<HTMLInputElement>(null);
   const uploadKeyReference = useRef(0);
   const dragDepthReference = useRef(0);
@@ -751,8 +529,8 @@ export default function ImageManager({
       )}
 
       {modal?.type === 'delete' && modalTarget && (
-        <DeleteImageModal
-          image={modalTarget}
+        <DeleteModal
+          title="画像の削除"
           onSubmit={async () => {
             const result = await onDelete(modalTarget.id, modalTarget.usages.length > 0);
             if (!result.ok) {
@@ -763,7 +541,34 @@ export default function ImageManager({
             return null;
           }}
           onClose={() => setModal(modal.fromDetail ? { type: 'detail', imageId: modalTarget.id } : null)}
-        />
+        >
+          <div className="flex items-center gap-3">
+            <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded" style={CHECKERBOARD_STYLE}>
+              <ImageThumbnail image={modalTarget} sizes="64px" />
+            </div>
+            <p className="min-w-0 text-sm">
+              <span className="block truncate font-medium" title={modalTarget.fileName}>{modalTarget.fileName}</span>
+              <span className="text-gray-400">を削除します。この操作は元に戻せません。</span>
+            </p>
+          </div>
+          {modalTarget.usages.length > 0 ? (
+            <Callout tone="danger">
+              <p>
+                この画像は次の記事で使用されています。削除すると、これらの記事（過去の版を含む）で画像が表示されなくなります。
+              </p>
+              <ul className="list-disc pl-5 text-red-200/90">
+                {modalTarget.usages.map((usage) => (
+                  <li key={usage.postId} className="break-all">
+                    {usage.title}
+                    {!usage.isInLatestVersion && '（過去の版のみ）'}
+                  </li>
+                ))}
+              </ul>
+            </Callout>
+          ) : (
+            <p className="text-sm text-gray-400">この画像はどの記事でも使用されていません。</p>
+          )}
+        </DeleteModal>
       )}
 
       <input
@@ -797,13 +602,7 @@ export default function ImageManager({
       {/* ヘッダー */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Link
-            href="/admin/control/posts"
-            className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-emerald-400"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            投稿一覧
-          </Link>
+          <BackLink href="/admin/control/posts">投稿一覧</BackLink>
           <h1 className="mt-2 text-2xl">画像管理</h1>
           <p className="mt-1 text-sm text-gray-400">
             全{images.length}件の画像（合計 {formatFileSize(totalSize)}）
@@ -832,137 +631,68 @@ export default function ImageManager({
             </div>
           )}
           {hasUploadSuccess && uploadSummary && (
-            <UploadNotice type="success" onClose={() => setUploadSummary({ ...uploadSummary, uploadedCount: 0 })}>
+            <Alert
+              type="success"
+              icon={CircleCheck}
+              onClose={() => setUploadSummary({ ...uploadSummary, uploadedCount: 0 })}
+            >
               <p>{uploadSummary.uploadedCount}件の画像をアップロードしました。</p>
-            </UploadNotice>
+            </Alert>
           )}
           {hasUploadErrors && uploadSummary && (
-            <UploadNotice type="error" onClose={() => setUploadSummary({ ...uploadSummary, errors: [] })}>
+            <Alert
+              type="error"
+              icon={CircleAlert}
+              onClose={() => setUploadSummary({ ...uploadSummary, errors: [] })}
+            >
               {uploadSummary.errors.map((error) => <p key={error}>{error}</p>)}
-            </UploadNotice>
+            </Alert>
           )}
         </div>
       )}
 
       {images.length === 0 ? (
         // 画像が1件もない場合
-        <div className={`${EMPTY_STATE_CLASS_NAME} gap-4 py-16`}>
-          <ImageIcon className="h-10 w-10 text-gray-600" aria-hidden />
-          <div className="space-y-1">
-            <p className="font-medium text-gray-200">まだ画像がありません</p>
-            <p className="text-sm text-gray-400">
-              画像は、ここでアップロードするほか、記事の編集画面でもアップロードできます。
-            </p>
-          </div>
+        <EmptyState
+          icon={ImageIcon}
+          title="まだ画像がありません"
+          description="画像は、ここでアップロードするほか、記事の編集画面でもアップロードできます。"
+        >
           {uploadButton(`${PRIMARY_BUTTON_CLASS_NAME} text-sm`)}
-        </div>
+        </EmptyState>
       ) : (
         <>
           {/* 使用状況による絞り込み */}
-          <div role="group" aria-label="使用状況で絞り込む" className="flex flex-wrap gap-1">
-            {USAGE_FILTERS.map((filter) => {
-              const isSelected = filters.usage === filter.value;
-              return (
-                <button
-                  key={filter.value}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => updateFilters({ usage: filter.value })}
-                  className={
-                    'inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors '
-                    + (isSelected
-                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                      : 'border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200')
-                  }
-                >
-                  {filter.label}
-                  <span
-                    className={
-                      'rounded-full px-1.5 text-xs tabular-nums '
-                      + (isSelected ? 'bg-emerald-500/25 text-emerald-100' : 'bg-gray-800 text-gray-400')
-                    }
-                  >
-                    {usageCounts[filter.value]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <FilterChips
+            label="使用状況で絞り込む"
+            options={USAGE_FILTERS}
+            value={filters.usage}
+            counts={usageCounts}
+            onChange={(usage) => updateFilters({ usage })}
+          />
 
           {/* キーワード・並び順 */}
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500"
-                aria-hidden
-              />
-              <input
-                ref={searchInputReference}
-                type="search"
-                value={filters.query}
-                onChange={(event) => updateFilters({ query: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && filters.query !== '') {
-                    event.preventDefault();
-                    updateFilters({ query: '' });
-                  }
-                }}
-                placeholder="ファイル名・記事のタイトルで検索"
-                aria-label="キーワードで検索"
-                className={
-                  'w-full rounded border border-gray-600 bg-gray-900 py-2 pr-10 pl-9 text-sm text-gray-200 '
-                  + 'placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 '
-                  + '[&::-webkit-search-cancel-button]:hidden'
-                }
-              />
-              {filters.query !== '' && (
-                <button
-                  type="button"
-                  aria-label="キーワードを消去"
-                  onClick={() => {
-                    updateFilters({ query: '' });
-                    searchInputReference.current?.focus();
-                  }}
-                  className={
-                    'absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-700 '
-                    + 'hover:text-white'
-                  }
-                >
-                  <X className="h-4 w-4" aria-hidden />
-                </button>
-              )}
-            </div>
-            <select
-              aria-label="並び順"
+            <SearchInput
+              value={filters.query}
+              placeholder="ファイル名・記事のタイトルで検索"
+              onChange={(query) => updateFilters({ query })}
+            />
+            <FilterSelect
+              label="並び順"
+              options={IMAGE_SORT_ORDERS}
               value={filters.sort}
-              onChange={(event) => updateFilters({ sort: event.target.value as ImageSortOrder })}
-              className={
-                'w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-gray-200 '
-                + 'focus:outline-none focus:ring-2 focus:ring-emerald-500'
-              }
-            >
-              {IMAGE_SORT_ORDERS.map((order) => (
-                <option key={order.value} value={order.value}>{order.label}</option>
-              ))}
-            </select>
+              onChange={(sort) => updateFilters({ sort })}
+            />
           </div>
 
           {/* 件数 */}
-          <div className="flex flex-wrap items-center gap-3 text-sm text-gray-400" aria-live="polite">
-            <span>
-              {isFiltered ? `${images.length}件中 ${visibleImages.length}件を表示` : `${visibleImages.length}件`}
-            </span>
-            {isFiltered && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-                条件をクリア
-              </button>
-            )}
-          </div>
+          <ResultCount
+            total={images.length}
+            visible={visibleImages.length}
+            isFiltered={isFiltered}
+            onClear={clearFilters}
+          />
 
           {visibleImages.length > 0 ? (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -980,17 +710,7 @@ export default function ImageManager({
             </ul>
           ) : (
             // 条件に一致する画像がない場合
-            <div className={`${EMPTY_STATE_CLASS_NAME} gap-3 py-12`}>
-              <SearchX className="h-8 w-8 text-gray-600" aria-hidden />
-              <p className="text-gray-300">条件に一致する画像はありません</p>
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="text-sm text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                条件をクリア
-              </button>
-            </div>
+            <NoResults itemName="画像" onClear={clearFilters} />
           )}
         </>
       )}

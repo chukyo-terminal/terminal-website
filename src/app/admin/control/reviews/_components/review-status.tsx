@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 
+import Badge from '@/components/elements/badge';
 import { REVIEW_STAGES, REVIEW_STAGE_LABELS, REVIEW_STATUS_BADGES } from '@/utils/review';
 
 import type { JSX } from 'react';
@@ -14,15 +15,7 @@ import type { ReviewRoute, ReviewStage, ReviewStatus } from '@/utils/review';
  */
 export function ReviewStatusBadge({ status }: { status: ReviewStatus }): JSX.Element {
   const { label, className } = REVIEW_STATUS_BADGES[status];
-  return (
-    <span
-      className={
-        `inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs whitespace-nowrap ${className}`
-      }
-    >
-      {label}
-    </span>
-  );
+  return <Badge className={className}>{label}</Badge>;
 }
 
 
