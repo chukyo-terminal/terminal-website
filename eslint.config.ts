@@ -1,3 +1,4 @@
+import { fixupConfigRules } from '@eslint/compat';
 import { defineConfig } from 'eslint/config';
 
 // ESLint plugins
@@ -12,8 +13,8 @@ import unicorn from 'eslint-plugin-unicorn';
 export default defineConfig([
   js.configs.recommended,
   unicorn.configs.recommended,
-  ...nextVitals,
-  ...nextTs,
+  // eslint-plugin-react などが ESLint 10 で削除された API を使うため、互換レイヤーを挟む
+  ...fixupConfigRules([...nextVitals, ...nextTs]),
   {
     files: ['src/**/*.{js,mjs,cjs,ts,tsx}', 'eslint.config.ts'],
     plugins: {
