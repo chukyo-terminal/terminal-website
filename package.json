@@ -30,7 +30,7 @@
     "fast-xml-parser": "^5.12.1",
     "framer-motion": "14.14.0",
     "html-to-text": "^10.0.1",
-    "imapflow": "^2.10.2",
+    "imapflow": "^2.15.2",
     "iovalkey": "^0.4.0",
     "kerberos": "^8.0.0",
     "ldapts": "^9.3.11",
