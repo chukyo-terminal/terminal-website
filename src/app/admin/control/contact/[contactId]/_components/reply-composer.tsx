@@ -2,55 +2,21 @@
 
 import { useEffect, useId, useState } from 'react';
 
-import { AlertTriangle, Eye, Inbox, LoaderCircle, Pen, Send, X } from 'lucide-react';
+import { Eye, Inbox, LoaderCircle, Pen, Send } from 'lucide-react';
 
-import Modal from '@/components/elements/modal';
+import Alert from '@/components/elements/alert';
+import Callout from '@/components/elements/callout';
+import FormModal from '@/components/elements/form-modal';
+import { INPUT_CLASS_NAME, PRIMARY_BUTTON_CLASS_NAME } from '@/styles/class-names';
+import { CONTACT_CONTENT_MAX_LENGTH, normalizeContactContent, normalizeSingleLine } from '@/utils/contact';
+
 import {
   InquirerMessageFormSchema, REPLY_SUBJECT_MAX_LENGTH, ReplyFormSchema, toReplySubject,
 } from '../../_lib/contact';
 import { buildReplyMailText, buildReplyTemplate, getQuotedMessage } from '../../_lib/reply-mail';
-import { CONTACT_CONTENT_MAX_LENGTH, normalizeContactContent, normalizeSingleLine } from '@/utils/contact';
 
 import type { JSX } from 'react';
 import type { ContactDetail, InquirerMessageFormValues, ReplyFormValues, StaffUser } from '../../_lib/contact';
-
-
-/**
- * 入力欄の共通クラス。
- */
-const INPUT_CLASS_NAME = 'w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-gray-100 '
-  + 'placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60';
-
-
-/**
- * 主要な操作ボタンの共通クラス。
- */
-const PRIMARY_BUTTON_CLASS_NAME = 'inline-flex items-center gap-1.5 rounded bg-emerald-600 px-4 py-2 text-sm '
-  + 'font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 '
-  + 'disabled:hover:bg-emerald-600';
-
-
-/**
- * 入力欄の下に表示するエラーメッセージ。
- *
- * @param properties - プロパティ
- * @returns エラーメッセージの要素
- */
-function ErrorMessage({ message, onClose }: { message: string; onClose?: () => void }): JSX.Element {
-  return (
-    <div
-      role="alert"
-      className="flex items-start gap-3 rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200"
-    >
-      <p className="min-w-0 flex-1">{message}</p>
-      {onClose && (
-        <button type="button" onClick={onClose} aria-label="閉じる" className="rounded p-0.5 hover:bg-red-500/20">
-          <X className="h-4 w-4" aria-hidden />
-        </button>
-      )}
-    </div>
-  );
-}
 
 
 /**
@@ -265,18 +231,12 @@ export default function ReplyComposer({
         {mode === 'reply' ? (
           <>
             {!isMailConfigured && (
-              <div
-                className={
-                  'flex items-start gap-2 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm '
-                  + 'text-amber-200'
-                }
-              >
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <Callout tone="warning">
                 <p>
                   メールの送信設定（環境変数 <code>SMTP_HOST</code>・<code>MAIL_FROM</code>）がされていないため、
                   返信を送信できません。
                 </p>
-              </div>
+              </Callout>
             )}
 
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
@@ -296,7 +256,7 @@ export default function ReplyComposer({
                 }}
                 maxLength={REPLY_SUBJECT_MAX_LENGTH}
                 disabled={isSending}
-                className={INPUT_CLASS_NAME}
+                className={`${INPUT_CLASS_NAME} disabled:opacity-60 text-sm`}
               />
             </div>
 
@@ -355,7 +315,7 @@ export default function ReplyComposer({
                   rows={12}
                   maxLength={CONTACT_CONTENT_MAX_LENGTH}
                   disabled={isSending}
-                  className={`${INPUT_CLASS_NAME} min-h-64 resize-y leading-relaxed`}
+                  className={`${INPUT_CLASS_NAME} disabled:opacity-60 min-h-64 text-sm resize-y leading-relaxed`}
                 />
               )}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
@@ -375,7 +335,9 @@ export default function ReplyComposer({
               送信後に対応を完了にする
             </label>
 
-            {displayedError && !isConfirming && <ErrorMessage message={displayedError} onClose={clearErrors} />}
+            {displayedError && !isConfirming && (
+              <Alert type="error" size="sm" closeLabel="閉じる" onClose={clearErrors}><p>{displayedError}</p></Alert>
+            )}
 
             <div className="flex flex-wrap items-center justify-end gap-3">
               {isReplyEdited && (
@@ -397,7 +359,7 @@ export default function ReplyComposer({
                 type="button"
                 onClick={openConfirmation}
                 disabled={isBusy || !isMailConfigured}
-                className={PRIMARY_BUTTON_CLASS_NAME}
+                className={`${PRIMARY_BUTTON_CLASS_NAME} text-sm`}
               >
                 <Send className="h-4 w-4" aria-hidden />
                 送信内容を確認
@@ -429,7 +391,7 @@ export default function ReplyComposer({
                 }}
                 maxLength={REPLY_SUBJECT_MAX_LENGTH}
                 disabled={isRecording}
-                className={INPUT_CLASS_NAME}
+                className={`${INPUT_CLASS_NAME} disabled:opacity-60 text-sm`}
               />
             </div>
 
@@ -452,21 +414,23 @@ export default function ReplyComposer({
                 maxLength={CONTACT_CONTENT_MAX_LENGTH}
                 placeholder="届いたメールの本文を貼り付けてください"
                 disabled={isRecording}
-                className={`${INPUT_CLASS_NAME} resize-y leading-relaxed`}
+                className={`${INPUT_CLASS_NAME} disabled:opacity-60 resize-y text-sm leading-relaxed`}
               />
               <span className="self-end text-xs text-gray-500 tabular-nums">
                 {record.content.length} / {CONTACT_CONTENT_MAX_LENGTH}
               </span>
             </div>
 
-            {displayedError && <ErrorMessage message={displayedError} onClose={clearErrors} />}
+            {displayedError && (
+              <Alert type="error" size="sm" closeLabel="閉じる" onClose={clearErrors}><p>{displayedError}</p></Alert>
+            )}
 
             <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => void submitRecord()}
                 disabled={isBusy || record.content.trim() === ''}
-                className={PRIMARY_BUTTON_CLASS_NAME}
+                className={`${PRIMARY_BUTTON_CLASS_NAME} text-sm`}
               >
                 {isRecording
                   ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
@@ -479,17 +443,20 @@ export default function ReplyComposer({
       </div>
 
       {/* 送信の確認 */}
-      <Modal
-        isOpen={isConfirming}
-        onRequestClose={() => {
-          if (!isSending) {
+      {isConfirming && (
+        <FormModal
+          title="返信を送信"
+          submitLabel="送信する"
+          tone="create"
+          isSubmitting={isSending}
+          isSubmitDisabled={isBusy}
+          error={null}
+          onSubmit={send}
+          onClose={() => {
             setIsConfirming(false);
             onClearError();
-          }
-        }}
-        contentLabel="返信を送信"
-      >
-        <div className="flex flex-col gap-4">
+          }}
+        >
           <p className="text-sm text-gray-300">次の内容でメールを送信します。送信したメールは取り消せません。</p>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
             <dt className="text-gray-400">宛先</dt>
@@ -511,33 +478,9 @@ export default function ReplyComposer({
           >
             {mailText}
           </pre>
-          {error && <ErrorMessage message={error} />}
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setIsConfirming(false);
-                onClearError();
-              }}
-              disabled={isSending}
-              className="rounded px-4 py-2 text-gray-300 hover:bg-gray-700 disabled:opacity-60"
-            >
-              キャンセル
-            </button>
-            <button
-              type="button"
-              onClick={() => void send()}
-              disabled={isBusy}
-              className={PRIMARY_BUTTON_CLASS_NAME}
-            >
-              {isSending
-                ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
-                : <Send className="h-4 w-4" aria-hidden />}
-              送信する
-            </button>
-          </div>
-        </div>
-      </Modal>
+          {error && <Alert type="error" size="sm"><p>{error}</p></Alert>}
+        </FormModal>
+      )}
     </section>
   );
 }

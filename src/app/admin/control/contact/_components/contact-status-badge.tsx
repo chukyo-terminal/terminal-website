@@ -1,14 +1,9 @@
+import Badge from '@/components/elements/badge';
+
 import { CONTACT_STATUS_BADGES } from '../_lib/contact';
 
 import type { JSX } from 'react';
 import type { ContactStatus } from '../_lib/contact';
-
-
-/**
- * バッジの共通クラス。
- */
-const BADGE_CLASS_NAME = 'inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-xs '
-  + 'whitespace-nowrap';
 
 
 /**
@@ -27,9 +22,9 @@ export default function ContactStatusBadge({ status, needsReply }: {
   const badge = CONTACT_STATUS_BADGES[status];
   return (
     <>
-      <span className={`${BADGE_CLASS_NAME} ${badge.className}`}>{badge.label}</span>
+      <Badge className={badge.className}>{badge.label}</Badge>
       {needsReply && status === 'in-progress' && (
-        <span className={`${BADGE_CLASS_NAME} border-sky-500/60 bg-sky-500/10 text-sky-300`}>要返信</span>
+        <Badge className="border-sky-500/60 bg-sky-500/10 text-sky-300">要返信</Badge>
       )}
     </>
   );
