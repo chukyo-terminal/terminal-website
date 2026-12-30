@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import ContactList from './_components/contact-list';
 import { parseContactListFilters } from './_lib/contact-list';
 import { selectContactList, selectStaffUsers } from './_lib/contact-queries';

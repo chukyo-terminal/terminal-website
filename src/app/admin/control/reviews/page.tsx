@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import Link from 'next/link';
 
 import { ORGANIZATION_ERROR, requirePermission } from '@/lib/auth';

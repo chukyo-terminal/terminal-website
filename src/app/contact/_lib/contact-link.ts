@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 /**
  * お問い合わせの入力用 URL のメールと Cookie に関する処理（サーバーでのみ使用する）。
  */

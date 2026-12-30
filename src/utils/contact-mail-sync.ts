@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 /**
  * 問い合わせ者からの返信メールを IMAP で受信し、お問い合わせのやり取りとして記録する。
  *

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { desc, eq, isNotNull, min } from 'drizzle-orm';
 
 import AchievementManager from './_components/achievement-manager';

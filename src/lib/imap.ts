@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 /**
  * 受信メールの自動確認の既定の間隔（秒）。
  */

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 import NextAuth, { NextAuthOptions } from 'next-auth';
 
 import { SESSION_MAX_AGE } from '@/lib/session';

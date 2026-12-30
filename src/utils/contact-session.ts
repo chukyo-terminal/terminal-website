@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 /**
  * お問い合わせフォームの入力用 URL（メールアドレスの確認後に送る一時的な URL）を管理する。
  *

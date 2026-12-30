@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 /**
  * 検索エンジン向けの構造化データ（JSON-LD）を生成する処理。
  *

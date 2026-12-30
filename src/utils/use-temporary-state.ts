@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { useEffect, useState } from 'react';
 
 import type { Dispatch, SetStateAction } from 'react';

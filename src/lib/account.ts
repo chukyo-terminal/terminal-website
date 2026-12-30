@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { and, eq, inArray } from 'drizzle-orm';
 
 import { usersTable } from '@/db/schema';

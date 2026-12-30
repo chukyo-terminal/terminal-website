@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { and, asc, count, eq } from 'drizzle-orm';
 
 import Editor from './_components/editor';

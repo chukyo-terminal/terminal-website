@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2025 LimeIvy <raimu10311221@yahoo.co.jp>
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 import ContactEmailForm from './_components/email-form';
 import { CONTACT_LINK_MAIL_SUBJECT, buildContactLinkMailText, toContactLinkUrl } from './_lib/contact-link';
 import { CONTACT_EMAIL_TURNSTILE, ContactEmailSchema } from '@/utils/contact';

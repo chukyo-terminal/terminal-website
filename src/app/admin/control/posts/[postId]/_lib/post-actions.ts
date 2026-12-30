@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { DrizzleQueryError, and, asc, eq, inArray, or } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { PostgresError } from 'pg-error-enum';

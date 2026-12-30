@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import Badge from '@/components/elements/badge';
 
 import { CONTACT_STATUS_BADGES } from '../_lib/contact';

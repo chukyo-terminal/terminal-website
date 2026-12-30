@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 /**
  * 印刷できない文字（ゼロ幅スペースなど）を削除し、前後の空白をトリムする関数。
  *

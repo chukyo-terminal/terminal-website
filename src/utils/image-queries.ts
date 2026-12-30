@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { desc, eq, sql } from 'drizzle-orm';
 
 import { imagesTable, postContentsTable, usersTable } from '@/db/schema';

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 import { Suspense } from 'react';
 
 import Hero from '@/components/sections/hero';

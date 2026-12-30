@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
 # 管理画面のログインに使う、開発用の cut-auth (LDAP と KDC) を起動する。Dev Container の外 (Docker を使えるホスト) で実行する。
 #   .devcontainer/cut-auth.sh        起動し、開発用の会員・組織と keytab を用意する (何度実行してもよい)
 #   .devcontainer/cut-auth.sh down   データごと削除する

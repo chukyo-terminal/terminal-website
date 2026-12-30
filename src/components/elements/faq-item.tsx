@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { ChevronDown } from 'lucide-react';
 
 import '@/styles/markdown.css';

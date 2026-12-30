@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { CircleAlert, LoaderCircle, RotateCw, X } from 'lucide-react';
 import ReactModal from 'react-modal';
 

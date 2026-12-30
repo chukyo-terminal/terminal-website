@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 import '@/styles/globals.css';
 
 import Analytics from '@/components/elements/analytics';

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { serializeJsonLd } from '@/utils/json-ld';
 
 import type { JSX } from 'react';

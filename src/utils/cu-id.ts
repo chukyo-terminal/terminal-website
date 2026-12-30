@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 /**
  * CU_ID（学籍番号）の形式。`users` テーブルの `valid_cu_id` 制約と同じ条件。
  */

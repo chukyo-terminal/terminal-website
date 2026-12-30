@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 import AdminHeader from '@/components/layouts/admin/header';
 import Footer from '@/components/layouts/footer';
 import { shouldShowAdminFeatures } from '@/lib/auth';

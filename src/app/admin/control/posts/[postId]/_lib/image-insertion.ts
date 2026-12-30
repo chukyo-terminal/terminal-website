@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { EditorSelection } from '@codemirror/state';
 
 import { escapeMarkdownAlt } from '@/utils/images';

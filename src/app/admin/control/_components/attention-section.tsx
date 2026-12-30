@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import RelativeTime from '@/components/elements/relative-time';
 import { formatDateTime } from '@/utils/date';
 

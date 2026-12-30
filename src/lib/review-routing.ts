@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import {
   findHeadRole, findRole, getDeputyIds, getParentDn, getSiteDepartmentDn, getSiteDepartmentMemberIds, isBureau,
 } from '@/lib/organization';

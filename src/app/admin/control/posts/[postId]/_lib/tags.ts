@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { normalizeForSearch } from '@/utils/string';
 
 import { SLUG_PATTERN, TAG_NAME_MAX_LENGTH } from './post-form';

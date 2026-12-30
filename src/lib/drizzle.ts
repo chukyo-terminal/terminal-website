@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { PHASE_PRODUCTION_BUILD } from 'next/constants';
 
 import { drizzle } from 'drizzle-orm/node-postgres';

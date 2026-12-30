@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 /**
  * 在籍中とみなす在籍状況（活動会員・休眠会員・制限会員）。cut-auth がログインを許可する条件と同じ。
  */

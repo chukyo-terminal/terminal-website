@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2025 LimeIvy <raimu10311221@yahoo.co.jp>
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 'use client';
 
 import Link from 'next/link';

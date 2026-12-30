@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { needsReply } from '@/utils/post-feedback';
 
 import type { ManagedComment } from '@/utils/post-feedback';

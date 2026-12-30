@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { Check } from 'lucide-react';
 
 import Badge from '@/components/elements/badge';

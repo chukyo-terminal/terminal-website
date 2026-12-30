@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 import { Fira_Code, Geist, Geist_Mono, IBM_Plex_Sans_JP, Klee_One, Nunito_Sans, Roboto_Slab } from 'next/font/google';
 
 

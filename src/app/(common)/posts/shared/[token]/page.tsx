@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { cache } from 'react';
 
 import { notFound, redirect } from 'next/navigation';

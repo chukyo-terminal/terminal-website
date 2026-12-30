@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 import ReactModal from 'react-modal';
 
 import type { JSX } from 'react';

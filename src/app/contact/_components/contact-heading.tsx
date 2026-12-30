@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import type { LucideIcon } from 'lucide-react';
 import type { JSX, ReactNode } from 'react';
 

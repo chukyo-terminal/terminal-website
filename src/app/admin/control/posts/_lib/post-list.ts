@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import type { PostStatus } from './post-status';
 import type { ReviewStatus } from '@/utils/review';
 

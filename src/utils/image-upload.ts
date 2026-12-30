@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import sharp from 'sharp';
 
 import { imagesTable } from '@/db/schema';

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { fetchMembers, fetchOrganizationEntries, normalizeDn } from '@/lib/ldap';
 import { isCurrentMembershipStatus } from '@/utils/membership';
 

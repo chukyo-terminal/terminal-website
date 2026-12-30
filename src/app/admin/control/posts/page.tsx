@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { asc, desc, eq, isNotNull, min } from 'drizzle-orm';
 
 import PostList from './_components/post-list';

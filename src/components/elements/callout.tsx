@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { Info, TriangleAlert } from 'lucide-react';
 
 import type { LucideIcon } from 'lucide-react';

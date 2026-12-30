@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { LoaderCircle, Trash2 } from 'lucide-react';
 
 import Modal from '@/components/elements/modal';

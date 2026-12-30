@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 'use client';
 
 import { SessionProvider } from 'next-auth/react';

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { asc, inArray } from 'drizzle-orm';
 
 import { PostFormSchema } from '../[postId]/_lib/post-form';

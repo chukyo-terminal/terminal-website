@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { z } from 'zod';
 
 import { isNotEmptyString } from '@/utils/string';

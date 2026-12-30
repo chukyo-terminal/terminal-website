@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { findAccountByPrincipal } from '@/lib/account';
 import { InvalidTicketError, verifyTicket } from '@/lib/kerberos';
 import { startSession } from '@/lib/session';

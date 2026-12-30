@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { formatDateTime, formatRelativeTime } from '@/utils/date';
 
 import type { JSX } from 'react';

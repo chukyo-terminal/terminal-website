@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { and, asc, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 
 import CommentManager from './_components/comment-manager';

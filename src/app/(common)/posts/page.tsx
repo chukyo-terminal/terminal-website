@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 import Link from 'next/link';
 
 import { arrayContains, inArray, sql } from 'drizzle-orm';

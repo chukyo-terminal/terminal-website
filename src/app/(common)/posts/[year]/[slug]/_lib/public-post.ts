@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { cache } from 'react';
 
 import { and, eq, gte, lt } from 'drizzle-orm';

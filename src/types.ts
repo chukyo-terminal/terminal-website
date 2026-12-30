@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 export type RootLayoutProps = Readonly<{ children: React.ReactNode }>;
 
 

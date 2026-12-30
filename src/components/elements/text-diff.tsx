@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { collapseUnchangedLines, diffInline, diffLines } from '@/utils/diff';
 
 import type { JSX } from 'react';

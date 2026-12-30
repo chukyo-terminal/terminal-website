@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025 KATO Hayate <dev@hayatek.jp>
+
 import type { MetadataRoute } from 'next';
 
 

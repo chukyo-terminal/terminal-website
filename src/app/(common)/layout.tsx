@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 import type React from 'react';
 import type { Metadata } from 'next';
 import '@/styles/globals.css';

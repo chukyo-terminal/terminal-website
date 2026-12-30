@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import Image from 'next/image';
 
 import LogoImage from '@/public/logo.svg';

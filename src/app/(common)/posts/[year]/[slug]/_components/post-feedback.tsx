@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 'use client';
 
 import { useEffect, useId, useState } from 'react';

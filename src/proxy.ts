@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+
 import { NextResponse } from 'next/server';
 
 import { getToken } from 'next-auth/jwt';

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 /**
  * 日本標準時と協定世界時の差（ms）。日本では夏時間を採用していないため固定値とする。
  */

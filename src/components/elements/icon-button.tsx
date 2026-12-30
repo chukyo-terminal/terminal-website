@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+
 import { ICON_BUTTON_CLASS_NAME } from '@/styles/class-names';
 
 import type { LucideIcon } from 'lucide-react';
