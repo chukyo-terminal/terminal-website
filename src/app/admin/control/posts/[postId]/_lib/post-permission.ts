@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { postsTable } from '@/db/schema';
 import { ORGANIZATION_ERROR, getCurrentAccount, isAdministrator } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 
 import type { Account } from '@/lib/account';
 
@@ -51,7 +52,7 @@ export async function checkPostPermission(postId: number): Promise<PostPermissio
       ? { ok: true, account, isAdmin }
       : { ok: false, error: 'この記事を編集する権限がありません。' };
   } catch (e) {
-    console.error('Failed to load organization from LDAP:', e);
+    logger.error({ err: e }, 'Failed to load organization from LDAP');
     // 著者であれば、管理者かどうかを判定できなくても執筆は続けられるようにする
     return isAuthor ? { ok: true, account, isAdmin: false } : { ok: false, error: ORGANIZATION_ERROR };
   }

@@ -5,6 +5,8 @@ import { PHASE_PRODUCTION_BUILD } from 'next/constants';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 
+import { logger } from '@/lib/logger';
+
 import type { AnyColumn, GetColumnData, SQL } from 'drizzle-orm';
 
 
@@ -38,7 +40,10 @@ export const db = drizzle({
     database: process.env.DATABASE_NAME!,
     ssl: process.env.DATABASE_SSL === 'true',
   },
-  logger: process.env.NODE_ENV !== 'production' ? true : false,
+  // 開発環境では、実行するクエリを出力する
+  logger: process.env.NODE_ENV !== 'production'
+    ? { logQuery: (query, parameters) => logger.debug({ query, params: parameters }, 'Query') }
+    : false,
 });
 
 
@@ -54,8 +59,8 @@ const MIGRATION_KEY = Symbol.for('terminal-website.database-migration');
  * @returns マイグレーションの完了を待つ Promise
  */
 function startMigrations(): Promise<void> {
-  console.log('Running database migrations...');
-  return migrate(db, { migrationsFolder: 'drizzle' }).then(() => console.log('Database migrations completed.'));
+  logger.info('Running database migrations...');
+  return migrate(db, { migrationsFolder: 'drizzle' }).then(() => logger.info('Database migrations completed.'));
 }
 
 

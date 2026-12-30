@@ -7,6 +7,7 @@ import NewPostForm from './_components/form';
 import { postContentsTable, postsTable, usersTable } from '@/db/schema';
 import { getCurrentAccount, isAdministrator, requirePermission, shouldShowAdminFeatures } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 import { CURRENT_MEMBERSHIP_STATUSES } from '@/utils/membership';
 
 import type { JSX } from 'react';
@@ -71,7 +72,7 @@ export default async function NewPostPage(): Promise<JSX.Element> {
       });
       return { ok: true, data: postId };
     } catch (e) {
-      console.error('Failed to create post:', e);
+      logger.error({ err: e }, 'Failed to create post');
       return { ok: false, error: '投稿の作成に失敗しました。' };
     }
   }

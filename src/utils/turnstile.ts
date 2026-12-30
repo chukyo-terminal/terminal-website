@@ -2,6 +2,8 @@
 
 import { headers } from 'next/headers';
 
+import { logger } from '@/lib/logger';
+
 
 /**
  * Turnstile のトークンを検証するエンドポイント。
@@ -56,7 +58,7 @@ async function verifyTurnstileToken(
 ): Promise<boolean> {
   const secret = process.env[secretKeyName];
   if (!secret) {
-    console.error(`${secretKeyName} is not set.`);
+    logger.error(`${secretKeyName} is not set.`);
     return false;
   }
   if (typeof token !== 'string' || token === '' || token.length > TOKEN_MAX_LENGTH) {
@@ -78,12 +80,12 @@ async function verifyTurnstileToken(
     });
     result = await response.json() as SiteverifyResponse;
   } catch (e) {
-    console.error('Turnstile verification request failed:', e);
+    logger.error({ err: e }, 'Turnstile verification request failed');
     return false;
   }
 
   if (!result.success) {
-    console.warn('Turnstile verification failed:', result['error-codes']);
+    logger.warn({ errorCodes: result['error-codes'] }, 'Turnstile verification failed');
     return false;
   }
   if (TEST_SECRET_KEYS.has(secret)) {
@@ -91,7 +93,7 @@ async function verifyTurnstileToken(
   }
   // 別のウィジェットや別の記事のページで発行されたトークンを使い回せないよう、アクション名と `cData` を確認する
   if (result.action !== expected.action || result.cdata !== expected.cdata) {
-    console.warn('Turnstile token was issued for a different widget:', { action: result.action, cdata: result.cdata });
+    logger.warn({ action: result.action, cdata: result.cdata }, 'Turnstile token was issued for a different widget');
     return false;
   }
   return true;

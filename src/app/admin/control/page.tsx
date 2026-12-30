@@ -11,6 +11,7 @@ import {
 } from './_lib/dashboard-queries';
 import { isMailSyncFailing } from './contact/_lib/contact';
 import { ORGANIZATION_ERROR, isAdministrator, requirePermission } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { loadOrganization } from '@/lib/organization';
 import { PRIMARY_BUTTON_CLASS_NAME } from '@/styles/class-names';
 import { selectMailSyncStatus } from '@/utils/contact-mail-sync';
@@ -30,7 +31,7 @@ export default async function ControlPage(): Promise<JSX.Element> {
   const account = await requirePermission('member');
   // 管理者向けのページは、組織の情報を読み込めないとこのページに転送されるため、理由を表示する
   const organization = await loadOrganization().catch((e: unknown) => {
-    console.error('Failed to load organization from LDAP:', e);
+    logger.error({ err: e }, 'Failed to load organization from LDAP');
     return null;
   });
   const isAdmin = organization !== null && await isAdministrator(account);

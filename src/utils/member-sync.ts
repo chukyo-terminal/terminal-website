@@ -5,6 +5,7 @@ import { and, eq, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { usersTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
 import { fetchMembers, isLdapConfigured } from '@/lib/ldap';
+import { logger } from '@/lib/logger';
 import { isCurrentMembershipStatus } from '@/utils/membership';
 
 import type { LdapMember } from '@/lib/ldap';
@@ -104,7 +105,7 @@ async function registerMember(tx: Transaction, member: LdapMember): Promise<numb
     .returning({ id: usersTable.id });
   if (registered) {
     if (isDuplicated) {
-      console.warn(`Registered user ${registered.id} without the CU_ID because another user has it.`);
+      logger.warn(`Registered user ${registered.id} without the CU_ID because another user has it.`);
     }
     return registered.id;
   }
@@ -154,7 +155,7 @@ export async function saveMember(
 
     let cuId = member.cuId ?? user.cuId;
     if (cuId !== null && cuId !== user.cuId && await isCuIdUsed(tx, cuId, user.id)) {
-      console.warn(`Kept the CU_ID of user ${user.id} because another user has the new one.`);
+      logger.warn(`Kept the CU_ID of user ${user.id} because another user has the new one.`);
       cuId = user.cuId;
     }
 
@@ -203,7 +204,7 @@ async function syncMembers(): Promise<void> {
     }
     const candidates = memberId === null ? membersByCuId.get(cuId) ?? [] : [membersById.get(memberId) ?? null];
     if (candidates.length > 1) {
-      console.warn(`User ${id} is not linked because multiple LDAP members have the same CU_ID.`);
+      logger.warn(`User ${id} is not linked because multiple LDAP members have the same CU_ID.`);
       continue;
     }
     const member = candidates.at(0);
@@ -232,7 +233,7 @@ async function syncOnce(runtime: SyncRuntime): Promise<void> {
   try {
     await syncMembers();
   } catch (e) {
-    console.error('Failed to sync members with LDAP:', e);
+    logger.error({ err: e }, 'Failed to sync members with LDAP');
   } finally {
     runtime.isRunning = false;
   }

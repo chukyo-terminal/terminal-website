@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server';
 import {
   CONTACT_DETAILS_PATH, CONTACT_SESSION_COOKIE_NAME, getContactSessionCookieOptions,
 } from '../../_lib/contact-link';
+import { logger } from '@/lib/logger';
 import { CONTACT_SESSION_TTL_HOURS } from '@/utils/contact';
 import { getContactSession, isContactSessionToken } from '@/utils/contact-session';
 
@@ -35,7 +36,7 @@ export async function GET(
     expires = session?.expiresAt ?? null;
   } catch (e) {
     // Valkey に接続できない場合は、トークンを確認せずに Cookie に移す（入力するページで改めて確認する）
-    console.error('Failed to get contact session:', e);
+    logger.error({ err: e }, 'Failed to get contact session');
     expires = isContactSessionToken(token) ? new Date(Date.now() + CONTACT_SESSION_TTL_HOURS * 60 * 60 * 1000) : null;
   }
 

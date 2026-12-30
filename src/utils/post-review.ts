@@ -7,6 +7,7 @@ import {
 } from '@/db/schema';
 import { db } from '@/lib/drizzle';
 import { ORGANIZATION_ERROR } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { loadOrganization } from '@/lib/organization';
 import { getRejecterIds, getReviewerIds, planReview } from '@/lib/review-routing';
 import { lockPost, selectLatestPostContent } from '@/utils/post-publish';
@@ -80,7 +81,7 @@ async function loadLatestOrganization(): Promise<Organization> {
   try {
     return await loadOrganization({ isFresh: true });
   } catch (e) {
-    console.error('Failed to load organization from LDAP:', e);
+    logger.error({ err: e }, 'Failed to load organization from LDAP');
     throw new PostReviewError(ORGANIZATION_ERROR);
   }
 }

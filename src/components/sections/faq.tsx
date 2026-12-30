@@ -7,6 +7,7 @@ import FaqItem from '@/components/elements/faq-item';
 import LinkedSection from '@/components/elements/linked-section';
 import { faqCategoriesTable, faqsTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 import { faqMarkdownIt } from '@/lib/markdown-it';
 
 import type { LinkedSectionHeading } from '@/components/elements/linked-section';
@@ -57,7 +58,7 @@ async function selectFaqExcerpts(): Promise<FaqExcerpt[] | null> {
       )
       .limit(FAQ_EXCERPT_COUNT);
   } catch (e) {
-    console.error('Failed to load FAQ excerpts:', e);
+    logger.error({ err: e }, 'Failed to load FAQ excerpts');
     return null;
   }
 }

@@ -11,6 +11,7 @@ import { selectContactDetail, selectStaffUsers } from '../_lib/contact-queries';
 import { buildReplyMailText, getQuotedMessage } from '../_lib/reply-mail';
 import { contactRepliesTable, contactsTable } from '@/db/schema';
 import { checkPermission, getCurrentUserId, requirePermission } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { toContactMessageId, toReplyMessageId } from '@/utils/contact';
 import { db } from '@/lib/drizzle';
 import { isImapConfigured } from '@/lib/imap';
@@ -105,7 +106,7 @@ async function runContactAction(
     if (e instanceof ContactActionError) {
       return { ok: false, error: e.message };
     }
-    console.error(fallback, e);
+    logger.error({ err: e }, fallback);
     return { ok: false, error: fallback };
   }
 }
@@ -270,7 +271,7 @@ export default async function ContactDetailPage({
             references: [rootMessageId, ...threadMessageIds],
           });
         } catch (e) {
-          console.error('Failed to send contact reply:', e);
+          logger.error({ err: e }, 'Failed to send contact reply');
           throw new ContactActionError('メールを送信できませんでした。返信は保存されていません。時間をおいて再度お試しください。');
         }
       });
@@ -339,7 +340,7 @@ export default async function ContactDetailPage({
       }
       return { ok: true };
     } catch (e) {
-      console.error('Failed to delete contact:', e);
+      logger.error({ err: e }, 'Failed to delete contact');
       return { ok: false, error: 'お問い合わせを削除できませんでした。' };
     }
   }

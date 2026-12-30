@@ -4,6 +4,7 @@ import { and, asc, eq, isNull, lte } from 'drizzle-orm';
 
 import { postContentsTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
+import { logger } from '@/lib/logger';
 import {
   isVersionApproved, lockPost, publishPostVersion, selectLatestPostContent,
 } from '@/utils/post-publish';
@@ -91,7 +92,7 @@ export async function publishDueScheduledPosts(now: Date = new Date()): Promise<
             .update(postContentsTable)
             .set({ scheduledPublishAt: null })
             .where(and(eq(postContentsTable.postId, postId), eq(postContentsTable.identifier, identifier)));
-          console.warn(`Canceled the scheduled publication of post ${postId} because it is not approved.`);
+          logger.warn(`Canceled the scheduled publication of post ${postId} because it is not approved.`);
           return false;
         }
         await publishPostVersion(tx, postId, identifier, latest.scheduledPublishAt);
@@ -101,7 +102,7 @@ export async function publishDueScheduledPosts(now: Date = new Date()): Promise<
         publishedCount++;
       }
     } catch (e) {
-      console.error(`Failed to publish the scheduled version of post ${postId}:`, e);
+      logger.error({ err: e }, `Failed to publish the scheduled version of post ${postId}`);
     }
   }
   return publishedCount;
@@ -121,10 +122,10 @@ async function checkOnce(runtime: SchedulerRuntime): Promise<void> {
   try {
     const count = await publishDueScheduledPosts();
     if (count > 0) {
-      console.log(`Published ${count} scheduled post version(s).`);
+      logger.info(`Published ${count} scheduled post version(s).`);
     }
   } catch (e) {
-    console.error('Failed to publish scheduled posts:', e);
+    logger.error({ err: e }, 'Failed to publish scheduled posts');
   } finally {
     runtime.isRunning = false;
   }

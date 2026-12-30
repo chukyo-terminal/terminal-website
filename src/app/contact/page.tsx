@@ -3,6 +3,7 @@
 
 import ContactEmailForm from './_components/email-form';
 import { CONTACT_LINK_MAIL_SUBJECT, buildContactLinkMailText, toContactLinkUrl } from './_lib/contact-link';
+import { logger } from '@/lib/logger';
 import { CONTACT_EMAIL_TURNSTILE, ContactEmailSchema } from '@/utils/contact';
 import {
   CONTACT_MAIL_COOLDOWN_SECONDS, createContactSession, deleteContactSession, releaseContactMailCooldown,
@@ -44,7 +45,7 @@ export default function ContactPage(): JSX.Element {
     }
     const siteUrl = getSiteUrl();
     if (!siteUrl || !isMailConfigured() || !isValkeyConfigured()) {
-      console.error('Contact form is not configured. Set NEXT_PUBLIC_APP_URL, SMTP_HOST, MAIL_FROM and VALKEY_URL.');
+      logger.error('Contact form is not configured. Set NEXT_PUBLIC_APP_URL, SMTP_HOST, MAIL_FROM and VALKEY_URL.');
       return { ok: false, error: '現在、お問い合わせを受け付けられません。時間をおいて再度お試しください。' };
     }
 
@@ -73,7 +74,7 @@ export default function ContactPage(): JSX.Element {
         throw e;
       }
     } catch (e) {
-      console.error('Failed to send contact link mail:', e);
+      logger.error({ err: e }, 'Failed to send contact link mail');
       return { ok: false, error: 'メールを送信できませんでした。メールアドレスをご確認のうえ、時間をおいて再度お試しください。' };
     }
     return { ok: true, data: { email: address } };

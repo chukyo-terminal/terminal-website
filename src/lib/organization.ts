@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
 
 import { fetchMembers, fetchOrganizationEntries, normalizeDn } from '@/lib/ldap';
+import { logger } from '@/lib/logger';
 import { isCurrentMembershipStatus } from '@/utils/membership';
 
 
@@ -279,7 +280,7 @@ export function getSiteDepartmentMemberIds(organization: Organization): string[]
     const runtime = getRuntime();
     if (!runtime.isSiteDepartmentWarned) {
       runtime.isSiteDepartmentWarned = true;
-      console.warn('LDAP_SITE_DEPARTMENT is not set, or the department is not found in LDAP.');
+      logger.warn('LDAP_SITE_DEPARTMENT is not set, or the department is not found in LDAP.');
     }
     return [];
   }

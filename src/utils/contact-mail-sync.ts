@@ -16,6 +16,7 @@ import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 
 import { contactRepliesTable, contactsTable, mailboxSyncStatesTable } from '@/db/schema';
+import { logger } from '@/lib/logger';
 import { normalizeContactContent, normalizeSingleLine, parseContactMessageId, splitQuotedText } from '@/utils/contact';
 import { notifyContactReply } from '@/utils/contact-notification';
 import { db } from '@/lib/drizzle';
@@ -354,7 +355,7 @@ async function syncMailbox(client: ImapFlow, config: ImapConfig, mailboxKey: str
       parsed = await simpleParser(message.source, { skipImageLinks: true, skipTextLinks: true, skipTextToHtml: true });
     } catch (e) {
       // 解析できないメールで確認が止まらないよう、そのメールは飛ばす
-      console.warn(`Failed to parse mail (UID ${uid}):`, e);
+      logger.warn({ err: e }, `Failed to parse mail (UID ${uid})`);
       continue;
     }
     const fromAddress = parsed.from?.value[0]?.address?.toLowerCase() ?? null;
@@ -439,7 +440,7 @@ export function syncContactMail(): Promise<ActionResult<MailSyncResult>> {
       socketTimeout: IMAP_TIMEOUT.socket,
     });
     // 通信中のエラーでプロセスが終了しないよう、エラーイベントを受け取る（エラーは各処理の失敗として扱う）
-    client.on('error', (e: unknown) => console.warn('IMAP connection error:', e));
+    client.on('error', (e: unknown) => logger.warn({ err: e }, 'IMAP connection error'));
     try {
       await client.connect();
       const data = await syncMailbox(client, config, mailboxKey);
@@ -450,7 +451,7 @@ export function syncContactMail(): Promise<ActionResult<MailSyncResult>> {
       try {
         await saveState(mailboxKey, { lastFailedAt: new Date(), lastError: error });
       } catch (e_) {
-        console.error('Failed to save mailbox sync state:', e_);
+        logger.error({ err: e_ }, 'Failed to save mailbox sync state');
       }
       return { ok: false, error };
     } finally {
@@ -503,7 +504,7 @@ export function startContactMailPolling(): void {
     return;
   }
   runtime.isPolling = true;
-  console.log(`Checking contact replies via IMAP every ${config.pollInterval / 1000} seconds.`);
+  logger.info(`Checking contact replies via IMAP every ${config.pollInterval / 1000} seconds.`);
 
   // 同じエラーを繰り返し出力しないよう、前回のエラーを覚えておく
   let previousError: string | null = null;
@@ -512,18 +513,18 @@ export function startContactMailPolling(): void {
       const result = await syncContactMail();
       if (result.ok) {
         if (previousError !== null) {
-          console.log('Contact reply check recovered.');
+          logger.info('Contact reply check recovered.');
         }
         if (result.data.imported > 0) {
-          console.log(`Recorded ${result.data.imported} contact replies.`);
+          logger.info(`Recorded ${result.data.imported} contact replies.`);
         }
         previousError = null;
       } else if (result.error !== previousError) {
-        console.error('Contact reply check failed:', result.error);
+        logger.error({ reason: result.error }, 'Contact reply check failed');
         previousError = result.error;
       }
     } catch (e) {
-      console.error('Contact reply check failed:', e);
+      logger.error({ err: e }, 'Contact reply check failed');
     } finally {
       setTimeout(() => void tick(), config.pollInterval).unref();
     }

@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import BackLink from '@/components/elements/back-link';
 import { FieldDiff, TextDiff } from '@/components/elements/text-diff';
 import { ORGANIZATION_ERROR, getCurrentAccount, requirePermission } from '@/lib/auth';
+import { logger } from '@/lib/logger';
 import { loadOrganization } from '@/lib/organization';
 import { formatDateTime } from '@/utils/date';
 import { PostReviewError, selectReviewDetail, submitReview } from '@/utils/post-review';
@@ -51,7 +52,7 @@ export default async function ReviewDetailPage({
     notFound();
   }
   const organization = await loadOrganization().catch((e: unknown) => {
-    console.error('Failed to load organization from LDAP:', e);
+    logger.error({ err: e }, 'Failed to load organization from LDAP');
     return null;
   });
   const review = await selectReviewDetail(requestId, account.memberId, organization);
@@ -78,7 +79,7 @@ export default async function ReviewDetailPage({
       if (e instanceof PostReviewError) {
         return { ok: false, error: e.message };
       }
-      console.error('Failed to submit review:', e);
+      logger.error({ err: e }, 'Failed to submit review');
       return { ok: false, error: '送信できませんでした。' };
     }
   }
