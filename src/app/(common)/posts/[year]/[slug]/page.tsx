@@ -21,6 +21,7 @@ import {
 } from '@/utils/post-feedback-queries';
 import { verifyNonInteractiveTurnstileToken } from '@/utils/turnstile';
 import { getOrCreateVisitorId, getVisitorId } from '@/utils/visitor';
+import { getAuthorPath } from '@/utils/author';
 import { formatDateTime, getFiscalYearStart } from '@/utils/date';
 import { toBlogPosting, toBreadcrumbList, SITE_TITLE } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
@@ -238,6 +239,7 @@ export default async function Post(
   const contentHtml = markdownIt.renderer.render(contentTokens, markdownIt.options, markdownEnvironment);
 
   const siteUrl = getSiteUrl();
+  const authorName = post.author.displayName || post.author.name;
   const postPath = `/posts/${year}/${post.slug}`;
 
   return (
@@ -249,7 +251,7 @@ export default async function Post(
               path: postPath,
               title: post.title,
               description: post.description,
-              authorName: post.author.displayName || post.author.name,
+              author: { name: authorName, path: getAuthorPath(post.author.id) },
               publishedAt: post.publishedAt!,
               updatedAt: post.updatedAt!,
               tags: post.tags.map((tag) => tag.name),
@@ -267,7 +269,15 @@ export default async function Post(
           {post.title}
         </h1>
         <div className="text-sm text-gray-400 ml-4">
-          <p className="mt-0! mb-1!">著者: {post.author.displayName || post.author.name}</p>
+          <p className="mt-0! mb-1!">
+            著者:{' '}
+            <Link
+              href={getAuthorPath(post.author.id)}
+              className="text-emerald-400 hover:text-emerald-300 hover:underline"
+            >
+              {authorName}
+            </Link>
+          </p>
           <div className="flex space-x-4">
             <p className="my-0!">
               投稿日: <time dateTime={post.publishedAt!.toISOString()}>{formatDateTime(post.publishedAt!)}</time>

@@ -36,7 +36,11 @@ export type BlogPostingSource = {
   path: string;
   title: string;
   description: string | null;
-  authorName: string;
+  author: {
+    name: string;
+    /** プロフィールページのパス */
+    path: string;
+  };
   /** 初めて公開された日時 */
   publishedAt: Date;
   /** 表示している版の公開日時 */
@@ -45,6 +49,18 @@ export type BlogPostingSource = {
   tags: string[];
   /** 本文に含まれる画像の URL（相対 URL の場合は、記事の URL を基準に解決する） */
   imageSources: string[];
+};
+
+
+/**
+ * 著者のプロフィールページの構造化データの元になる情報。
+ */
+export type ProfilePageSource = {
+  /** ページのパス */
+  path: string;
+  name: string;
+  /** 著者のアカウントの URL */
+  profileUrls: string[];
 };
 
 
@@ -117,6 +133,16 @@ const toAbsoluteUrl = (siteUrl: URL, path: string): string => new URL(path, site
  * @returns ノードの ID
  */
 const getOrganizationId = (siteUrl: URL): string => `${toAbsoluteUrl(siteUrl, '/')}#organization`;
+
+
+/**
+ * 著者（人物）のノードの ID を返す。
+ *
+ * @param siteUrl - サイトの URL
+ * @param path - 著者のプロフィールページのパス
+ * @returns ノードの ID
+ */
+const getPersonId = (siteUrl: URL, path: string): string => `${toAbsoluteUrl(siteUrl, path)}#person`;
 
 
 /**
@@ -255,10 +281,41 @@ export function toBlogPosting(siteUrl: URL, post: BlogPostingSource): JsonLdNode
     image: images.length > 0 ? images : undefined,
     datePublished: post.publishedAt.toISOString(),
     dateModified: post.updatedAt.toISOString(),
-    author: { '@type': 'Person', name: post.authorName },
+    author: {
+      '@type': 'Person',
+      '@id': getPersonId(siteUrl, post.author.path),
+      name: post.author.name,
+      url: toAbsoluteUrl(siteUrl, post.author.path),
+    },
     publisher: toOrganizationSummary(siteUrl),
     keywords: post.tags.length > 0 ? post.tags : undefined,
     inLanguage: 'ja',
+  };
+}
+
+
+/**
+ * 著者のプロフィールページのノードを生成する。
+ *
+ * @param siteUrl - サイトの URL
+ * @param page - 著者の情報
+ * @returns `ProfilePage` のノード
+ * @see https://developers.google.com/search/docs/appearance/structured-data/profile-page
+ */
+export function toProfilePage(siteUrl: URL, page: ProfilePageSource): JsonLdNode {
+  const url = toAbsoluteUrl(siteUrl, page.path);
+  return {
+    '@type': 'ProfilePage',
+    '@id': url,
+    url,
+    inLanguage: 'ja',
+    mainEntity: {
+      '@type': 'Person',
+      '@id': getPersonId(siteUrl, page.path),
+      name: page.name,
+      url,
+      sameAs: page.profileUrls.length > 0 ? page.profileUrls : undefined,
+    },
   };
 }
 

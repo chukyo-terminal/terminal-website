@@ -217,8 +217,9 @@ const MIN_SCHEDULE_DELAY_MS = 60 * 1000;
  * 記事の公開を告知する X（旧Twitter）の投稿画面を開く。
  *
  * @param result - 公開処理の結果
+ * @param twitterUsername - 著者の X のユーザー名（連携していない場合は `null`）
  */
-function openShareWindow(result: Extract<PublishResult, { ok: true }>): void {
+function openShareWindow(result: Extract<PublishResult, { ok: true }>, twitterUsername: string | null): void {
   // &url=だと余計なスペースが入るため、本文に URL を含める
   const url = new URL(
     `/posts/${result.year}/${result.slug}`,
@@ -228,7 +229,7 @@ function openShareWindow(result: Extract<PublishResult, { ok: true }>): void {
     '【記事公開】',
     `「${result.title}」`,
     result.description,
-    'by @chukyo_terminal ※投稿者のユーザー名に置き換えもしくは削除',
+    twitterUsername ? `by @${twitterUsername}` : 'by @chukyo_terminal ※投稿者のユーザー名に置き換えもしくは削除',
     url,
   ].filter(Boolean).join('\n');
   globalThis.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
@@ -274,6 +275,8 @@ type EditorProperties = {
   initialValues: PostFormValues;
   /** 著者の表示名 */
   author: string;
+  /** 著者の X（旧Twitter）のユーザー名（連携していない場合は `null`） */
+  authorTwitterUsername: string | null;
   /** 管理者向けの操作（限定共有・コメント管理など）を表示するかどうか */
   isAdmin: boolean;
   status: PostStatus;
@@ -334,6 +337,7 @@ export default function Editor({
   postId,
   initialValues,
   author,
+  authorTwitterUsername,
   isAdmin,
   status,
   publishedYear,
@@ -633,7 +637,7 @@ export default function Editor({
       }
       setToast({ type: 'success', message: result.isFirstPublication ? '記事を公開しました。' : '更新内容を公開しました。' });
       if (shouldShare) {
-        openShareWindow(result);
+        openShareWindow(result, authorTwitterUsername);
       }
       router.refresh();
     } catch (e) {

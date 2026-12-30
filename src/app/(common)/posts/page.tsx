@@ -1,15 +1,13 @@
 // SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
 
-import Link from 'next/link';
-
 import { arrayContains, inArray, sql } from 'drizzle-orm';
 import { Code } from 'lucide-react';
 
 import JsonLd from '@/components/elements/json-ld';
+import PostCard from '@/components/elements/post-card';
 import SectionHeading from '@/components/elements/section-heading';
 import { tagsTable, publishedPostsView } from '@/db/schema';
 import { db } from '@/lib/drizzle';
-import { formatDateTime, getFiscalYear } from '@/utils/date';
 import { toBreadcrumbList, SITE_TITLE } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 
@@ -97,37 +95,7 @@ export default async function Posts({
         <p className="text-gray-400">該当する記事はありません。</p>
       ) : (
         <div className="space-y-6">
-          {posts.map((post) => {
-            const tags = Array.isArray(post.tags) ? post.tags : [];
-
-            return (
-              <article
-                key={post.id}
-                className="rounded-lg border border-gray-800 bg-gray-900/40 p-6 space-y-3"
-              >
-                <h3 className="text-2xl font-bold text-emerald-300">
-                  <Link href={`/posts/${getFiscalYear(post.publishedAt!)}/${post.slug}`} className="hover:underline">
-                    {post.title}
-                  </Link>
-                </h3>
-                {post.description && <p className="text-gray-300 leading-relaxed">{post.description}</p>}
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-400">
-                  <span>公開日: {formatDateTime(post.publishedAt!)}</span>
-                  <div className="flex flex-wrap gap-x-2 gap-y-1">
-                    {tags.map((tag) => (
-                      <Link
-                        key={tag.slug}
-                        href={`/posts?tags=${tag.slug}`}
-                        className="text-emerald-300 hover:text-emerald-200 hover:underline"
-                      >
-                        #{tag.name}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+          {posts.map((post) => <PostCard key={post.id} post={post} />)}
         </div>
       )}
     </div>
