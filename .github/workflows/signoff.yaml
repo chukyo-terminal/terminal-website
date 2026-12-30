@@ -1,0 +1,24 @@
+name: Signoff
+
+permissions:
+  contents: read
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  signoff:
+    name: Signed-off-by
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        # PR のマージコミットではなく、ブランチ先頭から範囲を調べる
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
+        fetch-depth: 0
+    - name: Check Signed-off-by
+      env:
+        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      run: python3 .github/scripts/check_signoff.py "$BASE"
