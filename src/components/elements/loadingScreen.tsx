@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { FiraCode } from '@/styles/font';
-import { findSeasonalCommand } from '@/utils/seasonal-command';
+import { findSeasonalCommands } from '@/utils/seasonal-command';
 
 import type { JSX } from 'react';
 
@@ -210,14 +210,13 @@ function BootSequence({ onFinish }: { onFinish: () => void }): JSX.Element {
     let hasForcedAprilFirstError = false;
     const todayIsAprilFirst = isAprilFirst();
     // 期間限定の隠しコマンドの手がかりを混ぜる
-    const seasonal = findSeasonalCommand(new Date());
-    const bootMessages: BaseLogMessage[] = seasonal
-      ? [
-        ...logMessages.slice(0, -2),
-        { msg: `cron: ${seasonal.schedule} guest ${seasonal.command}`, type: 'success' },
-        ...logMessages.slice(-2),
-      ]
-      : logMessages;
+    const bootMessages: BaseLogMessage[] = [
+      ...logMessages.slice(0, -2),
+      ...findSeasonalCommands(new Date()).map(({ schedule, command }): BaseLogMessage => (
+        { msg: `cron: ${schedule} guest ${command}`, type: 'success' }
+      )),
+      ...logMessages.slice(-2),
+    ];
 
     const isAlertTiming = (index: number): boolean => index > 2 && index < bootMessages.length - 2;
 

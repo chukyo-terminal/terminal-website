@@ -132,6 +132,15 @@ export function isYearTurn(date: Date): boolean {
 
 
 /**
+ * 日本標準時で三が日（1月1日〜3日）かどうかを判定する。
+ */
+export function isNewYearHolidays(date: Date): boolean {
+  const jst = new Date(date.getTime() + JST_OFFSET);
+  return jst.getUTCMonth() === 0 && jst.getUTCDate() <= 3;
+}
+
+
+/**
  * 年越しの期間（12月31日・1月1日）の日時から、その年越しで迎える元日の 0:00（日本標準時）を返す。
  */
 export function getNewYear(date: Date): Date {

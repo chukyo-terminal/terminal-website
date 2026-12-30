@@ -10,8 +10,9 @@ import { ArrowRight, Mail } from 'lucide-react';
 import Christmas from '@/components/elements/christmas';
 import Joya from '@/components/elements/joya';
 import { BOOT_COMPLETE_EVENT, isBooting } from '@/components/elements/loadingScreen';
+import Omikuji from '@/components/elements/omikuji';
 import { FiraCode } from '@/styles/font';
-import { findSeasonalCommand, SEASONAL_COMMANDS } from '@/utils/seasonal-command';
+import { findSeasonalCommands, SEASONAL_COMMANDS } from '@/utils/seasonal-command';
 
 import type { JSX } from 'react';
 import type { SeasonalCommand } from '@/utils/seasonal-command';
@@ -28,6 +29,7 @@ const COMMAND = './welcome.sh';
  */
 const SEASONAL_OUTPUTS: Record<SeasonalCommand['name'], JSX.Element> = {
   christmas: <Christmas />,
+  omikuji: <Omikuji />,
   joya: <Joya />,
 };
 
@@ -77,7 +79,8 @@ const SUMMARY_ITEMS = [
  * JavaScript が無効な環境や、視差効果を減らす設定の環境では、最初からすべて表示する。
  *
  * `login` と入力すると、管理画面に移動する。
- * クリスマスと年越しの期間中は、プロンプトを押すか `xmas`・`joya` と入力すると、隠しコマンドを実行する（もう一度行うと元に戻す）。
+ * クリスマス・年越し・三が日の期間中は、`xmas`・`joya`・`omikuji` と入力すると、隠しコマンドを実行する（もう一度行うと元に戻す）。
+ * プロンプトを押しても実行でき、期間が重なる日は押すたびに次のコマンドに切り替わる。
  *
  * @returns ファーストビューの要素
  */
@@ -86,10 +89,15 @@ export default function Hero(): JSX.Element {
   const [typedLength, setTypedLength] = useState(COMMAND.length);
   const intervalReference = useRef<ReturnType<typeof setInterval>>(undefined);
   // サーバーとブラウザで日付がずれても不整合にならないよう、ハイドレーション後に判定する
-  const seasonal = useSyncExternalStore(subscribeNothing, () => findSeasonalCommand(new Date()), () => null);
+  const isSeasonal = useSyncExternalStore(
+    subscribeNothing,
+    () => findSeasonalCommands(new Date()).length > 0,
+    () => false,
+  );
 
   const isTyping = typedLength < command.length;
-  const isSeasonalCommand = command === seasonal?.command;
+  // 表示中に日付が変わっても出力が消えないよう、期間に関わらず探す
+  const runningSeasonal = SEASONAL_COMMANDS.find((item) => item.command === command);
 
   const typeCommand = useCallback((nextCommand: string, onTyped?: () => void): void => {
     clearInterval(intervalReference.current);
@@ -118,13 +126,18 @@ export default function Hero(): JSX.Element {
     setTypedLength(COMMAND.length);
   }, []);
 
-  const toggleSeasonal = useCallback((): void => {
-    if (!seasonal || isSeasonalCommand) {
+  const runSeasonal = useCallback((next: SeasonalCommand | undefined): void => {
+    if (!next || next === runningSeasonal) {
       resetCommand();
       return;
     }
-    typeCommand(seasonal.command);
-  }, [seasonal, isSeasonalCommand, resetCommand, typeCommand]);
+    typeCommand(next.command);
+  }, [runningSeasonal, resetCommand, typeCommand]);
+
+  const runNextSeasonal = (): void => {
+    const candidates = findSeasonalCommands(new Date());
+    runSeasonal(candidates[runningSeasonal ? candidates.indexOf(runningSeasonal) + 1 : 0]);
+  };
 
   const login = useCallback((): void => {
     // ログインは Kerberos の認証を伴う Route Handler のため、画面遷移ではなくページごと読み込む
@@ -165,15 +178,18 @@ export default function Hero(): JSX.Element {
       if (keys.endsWith(LOGIN_COMMAND)) {
         keys = '';
         login();
-      } else if (seasonal && keys.endsWith(seasonal.keys)) {
+        return;
+      }
+      const seasonal = findSeasonalCommands(new Date()).find((item) => keys.endsWith(item.keys));
+      if (seasonal) {
         keys = '';
-        toggleSeasonal();
+        runSeasonal(seasonal);
       }
     };
 
     globalThis.addEventListener('keydown', handleKeyDown);
     return () => globalThis.removeEventListener('keydown', handleKeyDown);
-  }, [seasonal, login, toggleSeasonal]);
+  }, [login, runSeasonal]);
 
   const prompt = (
     <>
@@ -194,21 +210,20 @@ export default function Hero(): JSX.Element {
   return (
     <div className="space-y-10 md:space-y-14">
       <div className="space-y-6 md:space-y-8">
-        {seasonal
+        {isSeasonal || runningSeasonal
           ? (
             <button
               type="button"
               className={`${promptClassName} block cursor-text text-left`}
-              onClick={toggleSeasonal}
-              aria-label={seasonal.command}
-              aria-pressed={isSeasonalCommand}
+              onClick={runNextSeasonal}
+              aria-label="コマンドを切り替える"
             >
               {prompt}
             </button>
           )
           : <p className={promptClassName} aria-hidden>{prompt}</p>}
 
-        {seasonal && isSeasonalCommand && !isTyping && SEASONAL_OUTPUTS[seasonal.name]}
+        {runningSeasonal && !isTyping && SEASONAL_OUTPUTS[runningSeasonal.name]}
 
         <div className={`space-y-4 ${
           isTyping && command === COMMAND
