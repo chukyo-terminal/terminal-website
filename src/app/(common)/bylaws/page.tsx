@@ -11,15 +11,18 @@ import { getSiteUrl } from '@/utils/site-url';
 import type { Metadata } from 'next';
 import type { JSX } from 'react';
 
+type LawSentence = string | string[];
+
+
 interface LawParagraph {
   ParagraphNum: string;
   ParagraphSentence: {
-    Sentence: string | string[];
+    Sentence: LawSentence;
   };
   Item?: {
     ItemTitle: string;
     ItemSentence: {
-      Sentence: string | string[];
+      Sentence: LawSentence;
     } | {
       Column: {
         Sentence: string;
@@ -28,7 +31,7 @@ interface LawParagraph {
     Subitem1?: {
       Subitem1Title: string;
       Subitem1Sentence: {
-        Sentence: string | string[];
+        Sentence: LawSentence;
       };
     }[];
   }[];
@@ -61,6 +64,47 @@ export const metadata: Metadata = {
   title: `会則 | ${SITE_TITLE}`,
   description: '中京大学プログラミングサークルTerminal (CuT) の会則を掲載しています。',
 };
+
+
+/**
+ * 条文に含まれる文を並べる。
+ *
+ * @param properties - プロパティ
+ * @returns 文の要素
+ */
+function Sentences({ sentence }: { sentence: LawSentence }): JSX.Element {
+  return (
+    <>
+      {(Array.isArray(sentence) ? sentence : [sentence]).map((text, index) => <span key={index}>{text}</span>)}
+    </>
+  );
+}
+
+
+/**
+ * 号の文を並べる。列に分かれている場合は、全角の空白で区切る。
+ *
+ * @param properties - プロパティ
+ * @returns 文の要素
+ */
+function ItemSentence({ sentence }: {
+  sentence: NonNullable<LawParagraph['Item']>[number]['ItemSentence'];
+}): JSX.Element {
+  if ('Sentence' in sentence) {
+    return <Sentences sentence={sentence.Sentence} />;
+  }
+  return (
+    <>
+      {sentence.Column.map((column, index) => (
+        <Fragment key={index}>
+          {index > 0 ? '　' : ''}
+          <span>{column.Sentence}</span>
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 
 export default async function BylawsPage(): Promise<JSX.Element> {
   const buf = await readFile('public/bylaws_20260925.xml');
@@ -106,12 +150,7 @@ export default async function BylawsPage(): Promise<JSX.Element> {
                         <span className="font-bold">
                           {index_p === 0 ? article.ArticleTitle : paragraph.ParagraphNum}
                           {/* eslint-disable-next-line no-irregular-whitespace */}
-                        </span>　{(Array.isArray(paragraph.ParagraphSentence.Sentence)
-                          ? paragraph.ParagraphSentence.Sentence
-                          : [paragraph.ParagraphSentence.Sentence]
-                        ).map((sentence, index_s) => (
-                          <span key={`article-${index_a}-${index_p}-${index_s}`}>{sentence}</span>
-                        ))}
+                        </span>　<Sentences sentence={paragraph.ParagraphSentence.Sentence} />
                       </p>
                       {paragraph.Item && (
                         <ul style={{ marginLeft: (() => {
@@ -125,40 +164,13 @@ export default async function BylawsPage(): Promise<JSX.Element> {
                           {paragraph.Item.map((item, index_i) => (
                             <li key={`article-${index_a}-${index_p}-${index_i}`}>
                               {/* eslint-disable-next-line no-irregular-whitespace */}
-                              <span className="font-semibold">{item.ItemTitle}</span>　{
-                                (Object.hasOwn(item.ItemSentence, 'Sentence') ? (() => {
-                                  const itemSentence = item.ItemSentence as { Sentence: string | string[] };
-                                  return (Array.isArray(itemSentence.Sentence)
-                                    ? itemSentence.Sentence
-                                    : [itemSentence.Sentence]
-                                  ).map((sentence, index_s) => (
-                                    <span key={`article-${index_a}-${index_p}-${index_i}-${index_s}`}>{sentence}</span>
-                                  ));
-                                })() : (() => {
-                                  const itemSentence = item.ItemSentence as { Column: { Sentence: string }[] };
-                                  return itemSentence.Column.map((column, index_c) => (
-                                    <Fragment key={`article-${index_a}-${index_p}-${index_i}-${index_c}`}>
-                                      {index_c > 0 ? '　' : ''}
-                                      <span>{column.Sentence}</span>
-                                    </Fragment>
-                                  ));
-                                })())
-                              }
+                              <span className="font-semibold">{item.ItemTitle}</span>　<ItemSentence sentence={item.ItemSentence} />
                               {item.Subitem1 && (
                                 <ul>
                                   {item.Subitem1.map((subitem1, index_s) => (
                                     <li key={`article-${index_a}-${index_p}-${index_i}-${index_s}`} className="ml-8">
                                       {/* eslint-disable-next-line no-irregular-whitespace */}
-                                      <span className="font-semibold">{subitem1.Subitem1Title}</span>　{
-                                        (Array.isArray(subitem1.Subitem1Sentence.Sentence)
-                                          ? subitem1.Subitem1Sentence.Sentence
-                                          : [subitem1.Subitem1Sentence.Sentence]
-                                        ).map((sentence, index_s) => (
-                                          <span
-                                            key={`article-${index_a}-${index_p}-${index_i}-${index_s}`}
-                                          >{sentence}</span>
-                                        ))
-                                      }
+                                      <span className="font-semibold">{subitem1.Subitem1Title}</span>　<Sentences sentence={subitem1.Subitem1Sentence.Sentence} />
                                     </li>
                                   ))}
                                 </ul>
@@ -183,12 +195,7 @@ export default async function BylawsPage(): Promise<JSX.Element> {
                 <span className="font-semibold">
                   {paragraph.ParagraphNum}
                   {/* eslint-disable-next-line no-irregular-whitespace */}
-                </span>　{(Array.isArray(paragraph.ParagraphSentence.Sentence)
-                  ? paragraph.ParagraphSentence.Sentence
-                  : [paragraph.ParagraphSentence.Sentence]
-                ).map((sentence, index_s) => (
-                  <span key={`suppl-${index_p}-${index_s}`}>{sentence}</span>
-                ))}
+                </span>　<Sentences sentence={paragraph.ParagraphSentence.Sentence} />
               </p>
               {paragraph.Item && (
                 <ul>
@@ -196,40 +203,13 @@ export default async function BylawsPage(): Promise<JSX.Element> {
                   {paragraph.Item.map((item, index_i) => (
                     <li key={`suppl-${index_p}-${index_i}`}>
                       {/* eslint-disable-next-line no-irregular-whitespace */}
-                      <span className="font-semibold">{item.ItemTitle}</span>　{
-                        (Object.hasOwn(item.ItemSentence, 'Sentence') ? (() => {
-                          const itemSentence = item.ItemSentence as { Sentence: string | string[] };
-                          return (Array.isArray(itemSentence.Sentence)
-                            ? itemSentence.Sentence
-                            : [itemSentence.Sentence]
-                          ).map((sentence, index_s) => (
-                            <span key={`suppl-${index_p}-${index_i}-${index_s}`}>{sentence}</span>
-                          ));
-                        })() : (() => {
-                          const itemSentence = item.ItemSentence as { Column: { Sentence: string }[] };
-                          return itemSentence.Column.map((column, index_c) => (
-                            <Fragment key={`suppl-${index_p}-${index_i}-${index_c}`}>
-                              {index_c > 0 ? '　' : ''}
-                              <span>{column.Sentence}</span>
-                            </Fragment>
-                          ));
-                        })())
-                      }
+                      <span className="font-semibold">{item.ItemTitle}</span>　<ItemSentence sentence={item.ItemSentence} />
                       {item.Subitem1 && (
                         <ul>
                           {item.Subitem1.map((subitem1, index_s) => (
                             <li key={`suppl-${index_p}-${index_i}-${index_s}`}>
                               {/* eslint-disable-next-line no-irregular-whitespace */}
-                              <span>{subitem1.Subitem1Title}</span>　{
-                                (Array.isArray(subitem1.Subitem1Sentence.Sentence)
-                                  ? subitem1.Subitem1Sentence.Sentence
-                                  : [subitem1.Subitem1Sentence.Sentence]
-                                ).map((sentence, index_s) => (
-                                  <span
-                                    key={`suppl-${index_p}-${index_i}-${index_s}-${index_s}`}
-                                  >{sentence}</span>
-                                ))
-                              }
+                              <span>{subitem1.Subitem1Title}</span>　<Sentences sentence={subitem1.Subitem1Sentence.Sentence} />
                             </li>
                           ))}
                         </ul>

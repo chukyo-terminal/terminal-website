@@ -18,7 +18,7 @@ import {
 } from '@/utils/post-feedback-queries';
 import { verifyNonInteractiveTurnstileToken } from '@/utils/turnstile';
 import { getOrCreateVisitorId, getVisitorId } from '@/utils/visitor';
-import { getFiscalYearStart } from '@/utils/date';
+import { formatDateTime, getFiscalYearStart } from '@/utils/date';
 import { toBlogPosting, toBreadcrumbList, SITE_TITLE } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 import '@/styles/markdown.css';
@@ -75,23 +75,6 @@ export async function generateMetadata({ params }: { params: Promise<{ year: str
     description: postMeta.description ?? undefined,
   };
 }
-
-
-/**
- * 日時をフォーマットする。
- * @param date - フォーマットする日時。
- * @returns フォーマット済みの日時文字列。null の場合は `-` を返す。
- */
-const formatDate = (date: Date | null): string => date ? (
-  new Intl.DateTimeFormat('ja-JP', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Tokyo',
-  }).format(date)
-) : '-';
 
 
 export default async function Post({ params }: { params: Promise<{ year: string; slug: string }> }): Promise<JSX.Element> {
@@ -280,11 +263,11 @@ export default async function Post({ params }: { params: Promise<{ year: string;
           <p className="mt-0! mb-1!">著者: {post.author.displayName || post.author.name}</p>
           <div className="flex space-x-4">
             <p className="my-0!">
-              投稿日: <time dateTime={post.publishedAt!.toISOString()}>{formatDate(post.publishedAt)}</time>
+              投稿日: <time dateTime={post.publishedAt!.toISOString()}>{formatDateTime(post.publishedAt!)}</time>
             </p>
             {post.publishedAt!.getTime() !== post.updatedAt!.getTime() && (
               <p className="my-0!">
-                最終更新日: <time dateTime={post.updatedAt!.toISOString()}>{formatDate(post.updatedAt)}</time>
+                最終更新日: <time dateTime={post.updatedAt!.toISOString()}>{formatDateTime(post.updatedAt!)}</time>
               </p>
             )}
           </div>

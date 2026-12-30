@@ -4,9 +4,10 @@ import { arrayContains, inArray, sql } from 'drizzle-orm';
 import { Code } from 'lucide-react';
 
 import JsonLd from '@/components/elements/json-ld';
+import SectionHeading from '@/components/elements/section-heading';
 import { tagsTable, publishedPostsView } from '@/db/schema';
 import { db } from '@/lib/drizzle';
-import { getFiscalYear } from '@/utils/date';
+import { formatDateTime, getFiscalYear } from '@/utils/date';
 import { toBreadcrumbList, SITE_TITLE } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 
@@ -20,23 +21,6 @@ export const metadata: Metadata = {
   title: `投稿一覧 | ${SITE_TITLE}`,
   description: 'Terminalによる投稿記事の一覧ページ',
 };
-
-
-/**
- * 日時をフォーマットする。
- * @param date - フォーマットする日時。
- * @returns フォーマット済みの日時文字列。null の場合は `-` を返す。
- */
-const formatDate = (date: Date | null): string => date ? (
-  new Intl.DateTimeFormat('ja-JP', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Tokyo',
-  }).format(date)
-) : '-';
 
 
 type SearchParameters = {
@@ -88,13 +72,7 @@ export default async function Posts({
   return (
     <div className="space-y-8 z-50 pt-20">
       {siteUrl && <JsonLd nodes={[toBreadcrumbList(siteUrl, [{ name: '投稿一覧', path: '/posts' }])]} />}
-      <div className="space-y-4">
-        <h2 className="text-4xl font-bold text-emerald-400 flex items-center">
-          <Code className="mr-2 h-8 w-8" />
-          投稿一覧
-        </h2>
-        <div className="h-1 w-20 bg-emerald-400 rounded"></div>
-      </div>
+      <SectionHeading icon={Code}>投稿一覧</SectionHeading>
 
       {selectedTagSlugs.length > 0 && (
         <p className="text-gray-300">
@@ -127,7 +105,7 @@ export default async function Posts({
                 </h3>
                 {post.description && <p className="text-gray-300 leading-relaxed">{post.description}</p>}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-400">
-                  <span>公開日: {formatDate(post.publishedAt)}</span>
+                  <span>公開日: {formatDateTime(post.publishedAt!)}</span>
                   <div className="flex flex-wrap gap-x-2 gap-y-1">
                     {tags.map((tag) => (
                       <Link

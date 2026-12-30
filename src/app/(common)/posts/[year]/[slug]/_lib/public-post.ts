@@ -82,19 +82,3 @@ export const findPublicVersions = cache(async (postId: number): Promise<Publishe
   const versions = await selectPostVersions(postId);
   return versions.filter((version) => isPublicVersion(version));
 });
-
-
-/**
- * 日時を日本標準時でフォーマットする。
- *
- * @param date - フォーマットする日時
- * @returns フォーマット済みの日時文字列（例: `2026/11/18 14:05`）
- */
-export const formatPublicDateTime = (date: Date): string => new Intl.DateTimeFormat('ja-JP', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'Asia/Tokyo',
-}).format(date);

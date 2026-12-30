@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { ArrowLeft, ChevronLeft, ChevronRight, FileText, GitCompareArrows, History } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileText, GitCompareArrows, History } from 'lucide-react';
 
+import BackLink from '@/components/elements/back-link';
 import { FieldDiff, LineChangeStats, TextDiff } from '@/components/elements/text-diff';
+import { formatDateTime } from '@/utils/date';
 import { countLineChanges, diffLines } from '@/utils/diff';
 import { markdownIt } from '@/lib/markdown-it';
 import { getVersionLabel } from '@/utils/post-versions';
@@ -11,7 +13,7 @@ import { SITE_TITLE } from '@/utils/json-ld';
 import '@/styles/markdown.css';
 import '../../styles.css';
 
-import { findPublicPost, findPublicVersions, formatPublicDateTime } from '../../_lib/public-post';
+import { findPublicPost, findPublicVersions } from '../../_lib/public-post';
 
 import type { JSX } from 'react';
 import type { Metadata } from 'next';
@@ -115,10 +117,7 @@ export default async function PostVersionPage({ params, searchParams }: PageProp
     <div className="space-y-8 pt-20">
       {/* パンくず */}
       <nav aria-label="パンくずリスト" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-400">
-        <Link href={postPath} className="inline-flex items-center gap-1 hover:text-emerald-400">
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          記事に戻る
-        </Link>
+        <BackLink href={postPath}>記事に戻る</BackLink>
         <Link href={historyPath} className="inline-flex items-center gap-1 hover:text-emerald-400">
           <History className="h-4 w-4" aria-hidden />
           編集履歴
@@ -136,7 +135,7 @@ export default async function PostVersionPage({ params, searchParams }: PageProp
       >
         <p>
           <span className="font-semibold">{getVersionLabel(version)}</span>
-          （<time dateTime={version.publishedAt.toISOString()}>{formatPublicDateTime(version.publishedAt)}</time> 公開）
+          （<time dateTime={version.publishedAt.toISOString()}>{formatDateTime(version.publishedAt)}</time> 公開）
           {isLatest
             ? 'は、現在公開されている最新の版です。'
             : 'は過去の版です。最新の内容は記事のページをご覧ください。'}
@@ -182,7 +181,7 @@ export default async function PostVersionPage({ params, searchParams }: PageProp
       {isDiffView && previous ? (
         <div className="space-y-4">
           <p className="text-sm text-gray-400">
-            {getVersionLabel(previous)}（{formatPublicDateTime(previous.publishedAt)}）からの変更点
+            {getVersionLabel(previous)}（{formatDateTime(previous.publishedAt)}）からの変更点
           </p>
           <FieldDiff label="タイトル" oldValue={previous.title} newValue={version.title} />
           <FieldDiff label="説明" oldValue={previous.description} newValue={version.description} />
@@ -198,7 +197,7 @@ export default async function PostVersionPage({ params, searchParams }: PageProp
             <div className="text-sm text-gray-400 ml-4 shrink-0">
               <p className="mt-0! mb-1!">著者: {post.authorName}</p>
               <p className="my-0!">
-                投稿日: <time dateTime={post.publishedAt.toISOString()}>{formatPublicDateTime(post.publishedAt)}</time>
+                投稿日: <time dateTime={post.publishedAt.toISOString()}>{formatDateTime(post.publishedAt)}</time>
               </p>
             </div>
           </div>

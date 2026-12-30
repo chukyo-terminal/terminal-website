@@ -1,7 +1,7 @@
-'use client';
-
-import { motion } from 'framer-motion';
 import { BookOpen, Laptop, Trophy, Users } from 'lucide-react';
+
+import Reveal from '@/components/elements/reveal';
+import SectionHeading from '@/components/elements/section-heading';
 
 export default function Activities() {
   const activities = [
@@ -30,28 +30,17 @@ export default function Activities() {
 
   return (
     <div className="space-y-8 z-50">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        viewport={{ once: true }}
-        className="space-y-4"
-      >
-        <h2 className="text-4xl font-bold text-emerald-400 flex items-center">
-          <Laptop className="mr-2 h-8 w-8" aria-hidden />
-          活動内容
-        </h2>
-        <div className="h-1 w-20 bg-emerald-400 rounded"></div>
-      </motion.div>
+      <Reveal>
+        <SectionHeading icon={Laptop}>活動内容</SectionHeading>
+      </Reveal>
 
       <div className="space-y-16">
         {activities.map((activity, index) => (
-          <motion.div
+          <Reveal
             key={activity.title}
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: index * 0.2 }}
-            viewport={{ once: true }}
+            from={{ y: 30 }}
+            duration={0.6}
+            delay={index * 0.2}
             className={`flex flex-col ${index % 2 === 0 ? 'md:flex-row' : 'md:flex-row-reverse'} gap-8 items-center`}
           >
             <div className="w-full md:w-1/2 space-y-4">
@@ -61,7 +50,7 @@ export default function Activities() {
               </div>
               <p className="text-gray-300 leading-relaxed">{activity.description}</p>
             </div>
-          </motion.div>
+          </Reveal>
         ))}
       </div>
     </div>

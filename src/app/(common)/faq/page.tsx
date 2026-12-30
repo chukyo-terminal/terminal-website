@@ -5,6 +5,7 @@ import { Code, ExternalLink, Mail, MessageCircleQuestionMark } from 'lucide-reac
 
 import FaqItem from '@/components/elements/faq-item';
 import JsonLd from '@/components/elements/json-ld';
+import SectionHeading from '@/components/elements/section-heading';
 import { faqCategoriesTable, faqsTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
 import { faqMarkdownIt } from '@/lib/markdown-it';
@@ -105,11 +106,7 @@ export default async function Faq(): Promise<JSX.Element> {
         />
       )}
       <div className="space-y-4">
-        <h1 className="text-4xl font-bold text-emerald-400 flex items-center">
-          <Code className="mr-2 h-8 w-8" />
-          Q&A
-        </h1>
-        <div className="h-1 w-20 bg-emerald-400 rounded"></div>
+        <SectionHeading icon={Code} level="h1">Q&A</SectionHeading>
         <p className="text-gray-300 leading-relaxed">
           Terminalへの参加を検討している方に向けて、入会や活動などについてのよくある質問をまとめました。
         </p>

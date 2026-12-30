@@ -3,12 +3,11 @@ import { cache } from 'react';
 import { notFound, redirect } from 'next/navigation';
 
 import { markdownIt } from '@/lib/markdown-it';
+import { formatDateTime } from '@/utils/date';
 import { findSharedPost } from '@/utils/post-share-queries';
 import { SITE_TITLE } from '@/utils/json-ld';
 import '@/styles/markdown.css';
 import '../../[year]/[slug]/styles.css';
-
-import { formatPublicDateTime } from '../../[year]/[slug]/_lib/public-post';
 
 import type { JSX } from 'react';
 import type { Metadata } from 'next';
@@ -67,7 +66,7 @@ export default async function SharedPostPage({ params }: PageProperties): Promis
         <div className="text-sm text-gray-400 shrink-0 sm:ml-4">
           <p className="mt-0! mb-1!">著者: {draft.authorName}</p>
           <p className="my-0!">
-            最終更新日: <time dateTime={draft.updatedAt.toISOString()}>{formatPublicDateTime(draft.updatedAt)}</time>
+            最終更新日: <time dateTime={draft.updatedAt.toISOString()}>{formatDateTime(draft.updatedAt)}</time>
           </p>
         </div>
       </div>
