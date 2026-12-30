@@ -1,74 +1,36 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 
 import {
-  ExternalLink, FileText, Pen, Plus, Search, SearchX, Sparkles, Trash2, TriangleAlert, Trophy, X,
+  ExternalLink, FileText, Pen, Plus, Search, Sparkles, Trash2, TriangleAlert, Trophy, X,
 } from 'lucide-react';
 
+import Alert from '@/components/elements/alert';
+import Badge from '@/components/elements/badge';
+import Callout from '@/components/elements/callout';
+import { EmptyState, NoResults } from '@/components/elements/empty-state';
+import FormModal, { DeleteModal } from '@/components/elements/form-modal';
+import IconButton from '@/components/elements/icon-button';
+import { FilterChips, FilterSelect, ResultCount, SearchInput } from '@/components/elements/list-filters';
+import NewTabLink from '@/components/elements/new-tab-link';
+import { ICON_BUTTON_CLASS_NAME, INPUT_CLASS_NAME, PRIMARY_BUTTON_CLASS_NAME } from '@/styles/class-names';
+import { formatDate, formatDateTime } from '@/utils/date';
+import { useSubmission } from '@/utils/use-submission';
+import { useTemporaryState } from '@/utils/use-temporary-state';
+
 import { PostStatusBadge, PrivateBadge } from '../../posts/_components/post-status-badge';
-import { formatDate, formatDateTime } from '../../posts/_lib/date-format';
 import {
   ACHIEVEMENT_SORT_ORDERS, ACHIEVEMENT_TITLE_MAX_LENGTH, AchievementFormSchema, DEFAULT_ACHIEVEMENT_FILTERS,
   LINK_FILTERS, countByLink, filterAndSortAchievements, formatAchievementDate, listFiscalYears, searchRelatedPosts,
 } from '../_lib/achievement';
-import Modal from '@/components/elements/modal';
 
-import type { FormEvent, JSX } from 'react';
+import type { JSX } from 'react';
 import type { ActionResult } from '@/types';
 import type {
-  Achievement, AchievementFormValues, AchievementListFilters, AchievementSortOrder, RelatedPostMap,
-  RelatedPostOption,
+  Achievement, AchievementFormValues, AchievementListFilters, RelatedPostMap, RelatedPostOption,
 } from '../_lib/achievement';
-
-
-/**
- * 主要な操作ボタン（新規実績）の共通クラス。
- */
-const PRIMARY_BUTTON_CLASS_NAME = 'inline-flex items-center gap-2 rounded bg-emerald-600 px-4 py-2 font-medium '
-  + 'text-white hover:bg-emerald-700';
-
-
-/**
- * モーダル内のボタンの共通クラス。
- */
-const MODAL_BUTTON_CLASS_NAME = 'rounded px-4 py-2 disabled:cursor-not-allowed disabled:opacity-60';
-
-
-/**
- * 入力欄の共通クラス。
- */
-const INPUT_CLASS_NAME = 'w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-gray-100 '
-  + 'placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500';
-
-
-/**
- * 絞り込み・並び順の入力欄の共通クラス。
- */
-const FILTER_SELECT_CLASS_NAME = 'w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-gray-200 '
-  + 'focus:outline-none focus:ring-2 focus:ring-emerald-500';
-
-
-/**
- * 一覧が空のときの表示の共通クラス。
- */
-const EMPTY_STATE_CLASS_NAME = 'flex flex-col items-center rounded-lg border border-dashed border-gray-700 px-6 '
-  + 'text-center';
-
-
-/**
- * 行の操作ボタンの共通クラス。
- */
-const ROW_BUTTON_CLASS_NAME = 'rounded p-1.5 text-gray-400 transition-colors hover:bg-gray-700 '
-  + 'disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
-
-
-/**
- * 警告の共通クラス。
- */
-const WARNING_CLASS_NAME = 'flex gap-2 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs '
-  + 'text-amber-200';
 
 
 /**
@@ -114,84 +76,6 @@ const toDateInputValue = (date: Date): string => formatDate(date).replaceAll('/'
 
 
 /**
- * モーダルでの送信処理の状態を管理する。
- *
- * @returns 送信中かどうか、エラーメッセージ、送信処理を実行する関数
- */
-function useSubmission(): {
-  isSubmitting: boolean;
-  error: string | null;
-  setError: (error: string | null) => void;
-  submit: (action: () => Promise<string | null>, fallback: string) => Promise<void>;
-} {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  /**
-   * 送信処理を実行する。失敗した場合はエラーメッセージを表示する。
-   *
-   * @param action - 送信処理。失敗した場合はエラーメッセージを返す
-   * @param fallback - 想定外のエラーの場合のメッセージ
-   */
-  async function submit(action: () => Promise<string | null>, fallback: string): Promise<void> {
-    if (isSubmitting) {
-      return;
-    }
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      const message = await action();
-      if (message) {
-        setError(message);
-      }
-    } catch (e) {
-      console.error(fallback, e);
-      setError(fallback);
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  return { isSubmitting, error, setError, submit };
-}
-
-
-/**
- * モーダル内のエラーメッセージ。
- *
- * @param properties - プロパティ
- * @returns エラーメッセージの要素
- */
-function ErrorMessage({ message }: { message: string | null }): JSX.Element | null {
-  if (!message) {
-    return null;
-  }
-  return <p role="alert" className="text-sm text-red-400">{message}</p>;
-}
-
-
-/**
- * 記事がサイトに表示されていないことを表すバッジ。
- *
- * @returns バッジ
- */
-function HiddenPostBadge(): JSX.Element {
-  return (
-    <span
-      className={
-        'inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-500/60 px-2.5 py-0.5 text-xs '
-        + 'whitespace-nowrap text-amber-300'
-      }
-      title="記事がサイトに表示されていないため、活動実績のページに関連記事として表示されません"
-    >
-      <TriangleAlert className="h-3 w-3" aria-hidden />
-      サイトに非表示
-    </span>
-  );
-}
-
-
-/**
  * 記事の状態を表すバッジ。サイトに表示されている場合は表示しない。
  *
  * @param properties - プロパティ
@@ -203,7 +87,13 @@ function RelatedPostBadges({ post }: { post: RelatedPostOption }): JSX.Element |
   }
   return (
     <span className="flex flex-wrap gap-1">
-      <HiddenPostBadge />
+      <Badge
+        className="border-amber-500/60 text-amber-300"
+        title="記事がサイトに表示されていないため、活動実績のページに関連記事として表示されません"
+      >
+        <TriangleAlert className="h-3 w-3" aria-hidden />
+        サイトに非表示
+      </Badge>
       {post.isPrivate ? <PrivateBadge /> : post.status === 'draft' && <PostStatusBadge status={post.status} />}
     </span>
   );
@@ -224,7 +114,7 @@ function RelatedPostLinks({ post }: { post: RelatedPostOption }): JSX.Element {
         target="_blank"
         aria-label={`記事「${post.title}」の編集画面を新しいタブで開く`}
         title="記事の編集画面を開く"
-        className={`${ROW_BUTTON_CLASS_NAME} hover:text-white`}
+        className={`${ICON_BUTTON_CLASS_NAME} hover:text-white`}
       >
         <Pen className="h-3.5 w-3.5" aria-hidden />
       </Link>
@@ -234,7 +124,7 @@ function RelatedPostLinks({ post }: { post: RelatedPostOption }): JSX.Element {
           target="_blank"
           aria-label={`記事「${post.title}」の公開ページを新しいタブで開く`}
           title="記事の公開ページを開く"
-          className={`${ROW_BUTTON_CLASS_NAME} hover:text-white`}
+          className={`${ICON_BUTTON_CLASS_NAME} hover:text-white`}
         >
           <ExternalLink className="h-3.5 w-3.5" aria-hidden />
         </Link>
@@ -288,9 +178,9 @@ function RelatedPostPicker({
           )}
         </div>
         {selected && <RelatedPostLinks post={selected} />}
-        <button
-          type="button"
-          aria-label="関連記事の設定を解除"
+        <IconButton
+          icon={X}
+          label="関連記事の設定を解除"
           title="解除"
           disabled={disabled}
           onClick={() => {
@@ -300,10 +190,7 @@ function RelatedPostPicker({
             // 解除した後は、そのまま別の記事を検索できるようにする
             requestAnimationFrame(() => inputReference.current?.focus());
           }}
-          className={`${ROW_BUTTON_CLASS_NAME} hover:text-white`}
-        >
-          <X className="h-4 w-4" aria-hidden />
-        </button>
+        />
       </div>
     );
   }
@@ -431,9 +318,6 @@ function RelatedPostPicker({
  * @returns モーダルの要素
  */
 function AchievementFormModal({
-  title,
-  submitLabel,
-  submitClassName,
   initialValues,
   posts,
   postsById,
@@ -441,9 +325,6 @@ function AchievementFormModal({
   onDelete,
   onClose,
 }: {
-  title: string;
-  submitLabel: string;
-  submitClassName: string;
   initialValues: FormState;
   posts: readonly RelatedPostOption[];
   postsById: RelatedPostMap;
@@ -494,8 +375,7 @@ function AchievementFormModal({
     setAutofilled(filled);
   }
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
-    event.preventDefault();
+  const handleSubmit = async (): Promise<void> => {
     const formValues: AchievementFormValues = values;
     const parsed = AchievementFormSchema.safeParse(formValues);
     if (!parsed.success) {
@@ -506,201 +386,94 @@ function AchievementFormModal({
   };
 
   return (
-    <Modal
-      isOpen={true}
-      onRequestClose={() => {
-        if (!isSubmitting) {
-          onClose();
-        }
-      }}
-      contentLabel={title}
+    <FormModal
+      title={onDelete ? '実績の編集' : '実績の追加'}
+      submitLabel={onDelete ? '保存' : '追加'}
+      tone={onDelete ? 'save' : 'create'}
+      isSubmitting={isSubmitting}
+      error={error}
+      onSubmit={handleSubmit}
+      onDelete={onDelete}
+      onClose={onClose}
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium">タイトル</span>
-          <input
-            type="text"
-            name="title"
-            value={values.title}
-            maxLength={ACHIEVEMENT_TITLE_MAX_LENGTH}
-            placeholder="例: ○○ハッカソン 最優秀賞"
-            autoFocus
-            required
-            disabled={isSubmitting}
-            onChange={(event) => update({ title: event.target.value })}
-            className={INPUT_CLASS_NAME}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium">日付</span>
-          <input
-            type="date"
-            name="date"
-            value={values.date}
-            required
-            disabled={isSubmitting}
-            onChange={(event) => update({ date: event.target.value })}
-            className={`${INPUT_CLASS_NAME} scheme-dark`}
-          />
-        </label>
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium">
-            関連記事
-            <span className="ml-2 text-xs font-normal text-gray-400">任意</span>
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-medium">タイトル</span>
+        <input
+          type="text"
+          name="title"
+          value={values.title}
+          maxLength={ACHIEVEMENT_TITLE_MAX_LENGTH}
+          placeholder="例: ○○ハッカソン 最優秀賞"
+          autoFocus
+          required
+          disabled={isSubmitting}
+          onChange={(event) => update({ title: event.target.value })}
+          className={INPUT_CLASS_NAME}
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-medium">日付</span>
+        <input
+          type="date"
+          name="date"
+          value={values.date}
+          required
+          disabled={isSubmitting}
+          onChange={(event) => update({ date: event.target.value })}
+          className={`${INPUT_CLASS_NAME} scheme-dark`}
+        />
+      </label>
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium">
+          関連記事
+          <span className="ml-2 text-xs font-normal text-gray-400">任意</span>
+        </span>
+        <RelatedPostPicker
+          posts={posts}
+          postsById={postsById}
+          value={values.postId}
+          disabled={isSubmitting}
+          onChange={changePost}
+        />
+        {autofilled.length > 0 && (
+          <span className="flex items-center gap-1 text-xs text-emerald-300">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden />
+            記事から{autofilled.join('と')}を入力しました。
           </span>
-          <RelatedPostPicker
-            posts={posts}
-            postsById={postsById}
-            value={values.postId}
-            disabled={isSubmitting}
-            onChange={changePost}
-          />
-          {autofilled.length > 0 && (
-            <span className="flex items-center gap-1 text-xs text-emerald-300">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden />
-              記事から{autofilled.join('と')}を入力しました。
-            </span>
-          )}
-          {selectedPost && !selectedPost.publicPath && (
-            <p className={`${WARNING_CLASS_NAME} mt-1`}>
-              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              <span>
+        )}
+        {selectedPost && !selectedPost.publicPath && (
+          <div className="mt-1">
+            <Callout tone="warning" size="xs">
+              <p>
                 この記事は現在サイトに表示されていないため、活動実績のページには関連記事として表示されません。
                 記事が公開されると表示されます。
-              </span>
-            </p>
-          )}
-        </div>
-        <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium">
-            説明
-            <span className="ml-2 text-xs font-normal text-gray-400">{isDescriptionRequired ? '必須' : '任意'}</span>
-          </span>
-          <textarea
-            name="description"
-            value={values.description}
-            rows={4}
-            placeholder={selectedPost?.description ?? '実績の内容を入力'}
-            required={isDescriptionRequired}
-            disabled={isSubmitting}
-            onChange={(event) => update({ description: event.target.value })}
-            className={`${INPUT_CLASS_NAME} resize-y`}
-          />
-          <span className="text-xs text-gray-400">
-            {isDescriptionRequired
-              ? '関連記事を設定した場合は省略できます。'
-              : '省略した場合、活動実績のページでは関連記事の概要のみが表示されます。'}
-          </span>
-        </label>
-        <ErrorMessage message={error} />
-        <div className="mt-2 flex flex-wrap justify-end gap-2">
-          {onDelete && (
-            <button
-              type="button"
-              className={
-                `${MODAL_BUTTON_CLASS_NAME} mr-auto inline-flex items-center gap-1 text-red-400 hover:bg-red-500/10`
-              }
-              disabled={isSubmitting}
-              onClick={onDelete}
-            >
-              <Trash2 className="h-4 w-4" aria-hidden />
-              削除
-            </button>
-          )}
-          <button
-            type="button"
-            className={`${MODAL_BUTTON_CLASS_NAME} bg-gray-600 hover:bg-gray-500`}
-            disabled={isSubmitting}
-            onClick={onClose}
-          >
-            キャンセル
-          </button>
-          <button
-            type="submit"
-            className={`${MODAL_BUTTON_CLASS_NAME} text-white ${submitClassName}`}
-            disabled={isSubmitting}
-          >
-            {submitLabel}
-          </button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-
-/**
- * 実績の削除モーダル。
- *
- * @param properties - プロパティ
- * @returns モーダルの要素
- */
-function DeleteAchievementModal({
-  achievement,
-  post,
-  onSubmit,
-  onClose,
-}: {
-  achievement: Achievement;
-  post: RelatedPostOption | undefined;
-  /** 送信処理。失敗した場合はエラーメッセージを返す */
-  onSubmit: () => Promise<string | null>;
-  onClose: () => void;
-}): JSX.Element {
-  const { isSubmitting, error, submit } = useSubmission();
-
-  return (
-    <Modal
-      isOpen={true}
-      onRequestClose={() => {
-        if (!isSubmitting) {
-          onClose();
-        }
-      }}
-      contentLabel="実績の削除"
-    >
-      <form
-        onSubmit={async (event) => {
-          event.preventDefault();
-          await submit(onSubmit, '実績の削除に失敗しました。');
-        }}
-        className="flex flex-col gap-4"
-      >
-        <div className="space-y-1 rounded border border-gray-700 bg-gray-900/60 px-3 py-2">
-          <p className="text-xs text-gray-400 tabular-nums">{formatAchievementDate(achievement.date)}</p>
-          <p className="font-medium break-words">{achievement.title}</p>
-          {post && (
-            <p className="flex items-center gap-1 text-xs text-gray-400">
-              <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span className="truncate">{post.title}</span>
-            </p>
-          )}
-        </div>
-        <p className="text-sm text-gray-300">
-          この実績を削除します。この操作は元に戻せません。
-          {post && '関連記事は削除されません。'}
-        </p>
-        <ErrorMessage message={error} />
-        <div className="mt-2 flex justify-end gap-2">
-          <button
-            type="button"
-            className={`${MODAL_BUTTON_CLASS_NAME} bg-gray-600 hover:bg-gray-500`}
-            disabled={isSubmitting}
-            onClick={onClose}
-          >
-            キャンセル
-          </button>
-          <button
-            type="submit"
-            className={`${MODAL_BUTTON_CLASS_NAME} bg-red-600 text-white hover:bg-red-700`}
-            disabled={isSubmitting}
-            autoFocus
-          >
-            削除
-          </button>
-        </div>
-      </form>
-    </Modal>
+              </p>
+            </Callout>
+          </div>
+        )}
+      </div>
+      <label className="flex flex-col gap-1">
+        <span className="text-sm font-medium">
+          説明
+          <span className="ml-2 text-xs font-normal text-gray-400">{isDescriptionRequired ? '必須' : '任意'}</span>
+        </span>
+        <textarea
+          name="description"
+          value={values.description}
+          rows={4}
+          placeholder={selectedPost?.description ?? '実績の内容を入力'}
+          required={isDescriptionRequired}
+          disabled={isSubmitting}
+          onChange={(event) => update({ description: event.target.value })}
+          className={`${INPUT_CLASS_NAME} resize-y`}
+        />
+        <span className="text-xs text-gray-400">
+          {isDescriptionRequired
+            ? '関連記事を設定した場合は省略できます。'
+            : '省略した場合、活動実績のページでは関連記事の概要のみが表示されます。'}
+        </span>
+      </label>
+    </FormModal>
   );
 }
 
@@ -762,11 +535,10 @@ export default function AchievementManager({
   onUpdate,
   onDelete,
 }: AchievementManagerProperties): JSX.Element {
-  const searchInputReference = useRef<HTMLInputElement>(null);
   const [achievements, setAchievements] = useState<Achievement[]>(initialAchievements);
   const [filters, setFilters] = useState<AchievementListFilters>(DEFAULT_ACHIEVEMENT_FILTERS);
   const [modal, setModal] = useState<ModalState | null>(null);
-  const [notice, setNotice] = useState<{ id: number; message: string } | null>(null);
+  const [notice, setNotice] = useTemporaryState<{ id: number; message: string }>(NOTICE_DURATION);
 
   const postsById = useMemo<RelatedPostMap>(() => new Map(posts.map((post) => [post.id, post])), [posts]);
   const visibleAchievements = useMemo(
@@ -781,15 +553,7 @@ export default function AchievementManager({
   const modalTarget = modal && modal.type !== 'create'
     ? achievements.find((achievement) => achievement.id === modal.achievementId)
     : undefined;
-
-  // 操作結果の通知は、一定時間で消す
-  useEffect(() => {
-    if (!notice) {
-      return;
-    }
-    const timer = setTimeout(() => setNotice(null), NOTICE_DURATION);
-    return () => clearTimeout(timer);
-  }, [notice]);
+  const modalTargetPost = modalTarget?.postId ? postsById.get(modalTarget.postId) : undefined;
 
   /**
    * 表示条件を変更する。
@@ -853,9 +617,6 @@ export default function AchievementManager({
     <div className="mx-auto flex flex-col gap-6 px-4 py-12">
       {modal?.type === 'create' && (
         <AchievementFormModal
-          title="実績の追加"
-          submitLabel="追加"
-          submitClassName="bg-emerald-600 hover:bg-emerald-700"
           initialValues={{ title: '', description: '', date: '', postId: null }}
           posts={posts}
           postsById={postsById}
@@ -874,9 +635,6 @@ export default function AchievementManager({
 
       {modal?.type === 'edit' && modalTarget && (
         <AchievementFormModal
-          title="実績の編集"
-          submitLabel="保存"
-          submitClassName="bg-blue-600 hover:bg-blue-700"
           initialValues={toFormState(modalTarget)}
           posts={posts}
           postsById={postsById}
@@ -906,9 +664,9 @@ export default function AchievementManager({
       )}
 
       {modal?.type === 'delete' && modalTarget && (
-        <DeleteAchievementModal
-          achievement={modalTarget}
-          post={modalTarget.postId === null ? undefined : postsById.get(modalTarget.postId)}
+        <DeleteModal
+          title="実績の削除"
+          isSubmitFocused
           onSubmit={async () => {
             const result = await onDelete(modalTarget.id);
             if (!result.ok) {
@@ -920,7 +678,22 @@ export default function AchievementManager({
             return null;
           }}
           onClose={closeModal}
-        />
+        >
+          <div className="space-y-1 rounded border border-gray-700 bg-gray-900/60 px-3 py-2">
+            <p className="text-xs text-gray-400 tabular-nums">{formatAchievementDate(modalTarget.date)}</p>
+            <p className="font-medium break-words">{modalTarget.title}</p>
+            {modalTargetPost && (
+              <p className="flex items-center gap-1 text-xs text-gray-400">
+                <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span className="truncate">{modalTargetPost.title}</span>
+              </p>
+            )}
+          </div>
+          <p className="text-sm text-gray-300">
+            この実績を削除します。この操作は元に戻せません。
+            {modalTargetPost && '関連記事は削除されません。'}
+          </p>
+        </DeleteModal>
       )}
 
       {/* ヘッダー */}
@@ -929,14 +702,7 @@ export default function AchievementManager({
           <h1 className="text-2xl">活動実績管理</h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-400">
             <span>全{achievements.length}件の実績</span>
-            <Link
-              href="/achievements"
-              target="_blank"
-              className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 hover:underline"
-            >
-              公開ページを表示
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-            </Link>
+            <NewTabLink href="/achievements" size="sm">公開ページを表示</NewTabLink>
           </p>
         </div>
         <button type="button" onClick={openCreateModal} className={PRIMARY_BUTTON_CLASS_NAME}>
@@ -948,166 +714,69 @@ export default function AchievementManager({
       {/* 操作結果の通知 */}
       <div aria-live="polite" className="empty:hidden">
         {notice && (
-          <p
-            className={
-              'flex items-start gap-2 rounded border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm '
-              + 'text-emerald-200'
-            }
-          >
-            <span className="flex-1">{notice.message}</span>
-            <button
-              type="button"
-              aria-label="通知を閉じる"
-              onClick={() => setNotice(null)}
-              className="rounded p-0.5 text-emerald-300 hover:bg-emerald-500/20"
-            >
-              <X className="h-4 w-4" aria-hidden />
-            </button>
-          </p>
+          <Alert type="success" size="sm" isLive={false} onClose={() => setNotice(null)}>{notice.message}</Alert>
         )}
       </div>
 
       {achievements.length === 0 ? (
         // 実績が1件もない場合
-        <div className={`${EMPTY_STATE_CLASS_NAME} gap-4 py-16`}>
-          <Trophy className="h-10 w-10 text-gray-600" aria-hidden />
-          <div className="space-y-1">
-            <p className="font-medium text-gray-200">まだ実績がありません</p>
-            <p className="text-sm text-gray-400">
-              受賞やイベントの開催などを登録すると、活動実績のページに表示されます。記事を関連付けることもできます。
-            </p>
-          </div>
+        <EmptyState
+          icon={Trophy}
+          title="まだ実績がありません"
+          description="受賞やイベントの開催などを登録すると、活動実績のページに表示されます。記事を関連付けることもできます。"
+        >
           <button type="button" onClick={openCreateModal} className={`${PRIMARY_BUTTON_CLASS_NAME} text-sm`}>
             <Plus className="h-4 w-4" aria-hidden />
             新規実績
           </button>
-        </div>
+        </EmptyState>
       ) : (
         <>
           {/* 関連記事による絞り込み */}
-          <div role="group" aria-label="関連記事で絞り込む" className="flex flex-wrap gap-1">
-            {LINK_FILTERS.map((filter) => {
-              const isSelected = filters.link === filter.value;
+          <FilterChips
+            label="関連記事で絞り込む"
+            options={LINK_FILTERS
               // 関連記事が非表示の実績は、該当がない場合は選択肢に出さない
-              if (filter.value === 'hidden-post' && linkCounts[filter.value] === 0 && !isSelected) {
-                return null;
-              }
-              return (
-                <button
-                  key={filter.value}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => updateFilters({ link: filter.value })}
-                  className={
-                    'inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors '
-                    + (isSelected
-                      ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200'
-                      : 'border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200')
-                  }
-                >
-                  {filter.value === 'hidden-post' && (
-                    <TriangleAlert className="h-3.5 w-3.5 text-amber-300" aria-hidden />
-                  )}
-                  {filter.label}
-                  <span
-                    className={
-                      'rounded-full px-1.5 text-xs tabular-nums '
-                      + (isSelected ? 'bg-emerald-500/25 text-emerald-100' : 'bg-gray-800 text-gray-400')
-                    }
-                  >
-                    {linkCounts[filter.value]}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+              .filter(({ value }) => value !== 'hidden-post' || linkCounts[value] > 0 || filters.link === value)
+              .map((filter) => (filter.value === 'hidden-post'
+                ? { ...filter, icon: <TriangleAlert className="h-3.5 w-3.5 text-amber-300" aria-hidden /> }
+                : filter))}
+            value={filters.link}
+            counts={linkCounts}
+            onChange={(link) => updateFilters({ link })}
+          />
 
           {/* キーワード・年度・並び順 */}
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_12rem]">
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-500"
-                aria-hidden
-              />
-              <input
-                ref={searchInputReference}
-                type="search"
-                value={filters.query}
-                onChange={(event) => updateFilters({ query: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' && filters.query !== '') {
-                    event.preventDefault();
-                    updateFilters({ query: '' });
-                  }
-                }}
-                placeholder="タイトル・説明・関連記事で検索"
-                aria-label="キーワードで検索"
-                className={
-                  'w-full rounded border border-gray-600 bg-gray-900 py-2 pr-10 pl-9 text-sm text-gray-200 '
-                  + 'placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 '
-                  + '[&::-webkit-search-cancel-button]:hidden'
-                }
-              />
-              {filters.query !== '' && (
-                <button
-                  type="button"
-                  aria-label="キーワードを消去"
-                  onClick={() => {
-                    updateFilters({ query: '' });
-                    searchInputReference.current?.focus();
-                  }}
-                  className={
-                    'absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-700 '
-                    + 'hover:text-white'
-                  }
-                >
-                  <X className="h-4 w-4" aria-hidden />
-                </button>
-              )}
-            </div>
-            <select
-              aria-label="年度"
-              value={filters.fiscalYear ?? ''}
-              onChange={(event) => updateFilters({
-                fiscalYear: event.target.value === '' ? null : Number(event.target.value),
-              })}
-              className={FILTER_SELECT_CLASS_NAME}
-            >
-              <option value="">すべての年度</option>
-              {fiscalYears.map((year) => (
-                <option key={year} value={year}>{year}年度</option>
-              ))}
-            </select>
-            <select
-              aria-label="並び順"
+            <SearchInput
+              value={filters.query}
+              placeholder="タイトル・説明・関連記事で検索"
+              onChange={(query) => updateFilters({ query })}
+            />
+            <FilterSelect
+              label="年度"
+              options={[
+                { value: '', label: 'すべての年度' },
+                ...fiscalYears.map((year) => ({ value: String(year), label: `${year}年度` })),
+              ]}
+              value={String(filters.fiscalYear ?? '')}
+              onChange={(year) => updateFilters({ fiscalYear: year === '' ? null : Number(year) })}
+            />
+            <FilterSelect
+              label="並び順"
+              options={ACHIEVEMENT_SORT_ORDERS}
               value={filters.sort}
-              onChange={(event) => updateFilters({ sort: event.target.value as AchievementSortOrder })}
-              className={FILTER_SELECT_CLASS_NAME}
-            >
-              {ACHIEVEMENT_SORT_ORDERS.map((order) => (
-                <option key={order.value} value={order.value}>{order.label}</option>
-              ))}
-            </select>
+              onChange={(sort) => updateFilters({ sort })}
+            />
           </div>
 
           {/* 件数 */}
-          <div className="flex flex-wrap items-center gap-3 text-sm text-gray-400" aria-live="polite">
-            <span>
-              {isFiltered
-                ? `${achievements.length}件中 ${visibleAchievements.length}件を表示`
-                : `${visibleAchievements.length}件`}
-            </span>
-            {isFiltered && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-                条件をクリア
-              </button>
-            )}
-          </div>
+          <ResultCount
+            total={achievements.length}
+            visible={visibleAchievements.length}
+            isFiltered={isFiltered}
+            onClear={clearFilters}
+          />
 
           {visibleAchievements.length > 0 ? (
             // NOTE: スクリーンリーダー用の要素（sr-only）がはみ出さないよう、スクロール領域を基準に配置させる
@@ -1187,24 +856,19 @@ export default function AchievementManager({
                         </td>
                         <td className="px-1 py-2 sm:px-2">
                           <div className="flex justify-end sm:gap-0.5">
-                            <button
-                              type="button"
-                              aria-label={`実績「${achievement.title}」を編集`}
+                            <IconButton
+                              icon={Pen}
+                              label={`実績「${achievement.title}」を編集`}
                               title="編集"
                               onClick={() => setModal({ type: 'edit', achievementId: achievement.id })}
-                              className={`${ROW_BUTTON_CLASS_NAME} hover:text-white`}
-                            >
-                              <Pen className="h-4 w-4" aria-hidden />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`実績「${achievement.title}」を削除`}
+                            />
+                            <IconButton
+                              icon={Trash2}
+                              label={`実績「${achievement.title}」を削除`}
                               title="削除"
+                              isDanger
                               onClick={() => setModal({ type: 'delete', achievementId: achievement.id })}
-                              className={`${ROW_BUTTON_CLASS_NAME} hover:text-red-400`}
-                            >
-                              <Trash2 className="h-4 w-4" aria-hidden />
-                            </button>
+                            />
                           </div>
                         </td>
                       </tr>
@@ -1215,17 +879,7 @@ export default function AchievementManager({
             </div>
           ) : (
             // 条件に一致する実績がない場合
-            <div className={`${EMPTY_STATE_CLASS_NAME} gap-3 py-12`}>
-              <SearchX className="h-8 w-8 text-gray-600" aria-hidden />
-              <p className="text-gray-300">条件に一致する実績はありません</p>
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="text-sm text-emerald-400 hover:text-emerald-300 hover:underline"
-              >
-                条件をクリア
-              </button>
-            </div>
+            <NoResults itemName="実績" onClear={clearFilters} />
           )}
         </>
       )}
