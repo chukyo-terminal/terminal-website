@@ -12,6 +12,7 @@ RUN mkdir /opt/krb5 && for name in gssapi_krb5.so.2 krb5.so.3 k5crypto.so.3 krb5
 RUN npm install -g pnpm
 RUN pnpm install --frozen-lockfile
 
+ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 
 COPY . .
@@ -29,6 +30,7 @@ FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac28
 
 WORKDIR /app
 
+ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 ENV LD_LIBRARY_PATH=/opt/krb5
 
