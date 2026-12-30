@@ -13,6 +13,7 @@
     "drz:push": "drizzle-kit push",
     "drz:gen": "drizzle-kit generate",
     "drz:mig": "drizzle-kit migrate",
+    "drz:reset": "bash .devcontainer/setup-db.sh --reset",
     "prepare-release": "pnpm run drz:gen"
   },
   "dependencies": {
