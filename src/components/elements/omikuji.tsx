@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 'use client';
 
@@ -6,6 +6,10 @@ import { useEffect, useRef, useState } from 'react';
 
 import { FiraCode } from '@/styles/font';
 import { formatDate } from '@/utils/date';
+import {
+  BOX_LINES, getFortune, getMessages, OMIKUJI_TOTAL, OPENED_LINES, parseOmikujiNumber,
+} from '@/utils/omikuji';
+import { getSiteUrl } from '@/utils/site-url';
 
 import type { JSX } from 'react';
 
@@ -19,22 +23,6 @@ const CLOSED_LINES = [
   '  _______',
 ];
 
-const OPENED_LINES = [
-  '     _',
-  '    | |',
-  '  __|_|__',
-];
-
-const BOX_LINES = [
-  ' /_______\\',
-  ' |       |',
-  ' |   K   |',
-  ' |   U   |',
-  ' |   J   |',
-  ' |   I   |',
-  ' |_______|',
-];
-
 /**
  * 箱を振る時間（ms）。
  */
@@ -42,90 +30,11 @@ const SHAKE_DURATION = 900;
 
 
 /**
- * おみくじの番号の数。番号によって運勢と文言が決まる。
- */
-const TOTAL = 100;
-
-
-type Tier = 'good' | 'normal' | 'bad';
-
-
-/**
- * 運勢と、それぞれの本数（合計で `TOTAL` 本）。
- */
-const FORTUNES: readonly { name: string; count: number; tier: Tier; className: string }[] = [
-  { name: '大吉', count: 17, tier: 'good', className: 'text-amber-300' },
-  { name: '中吉', count: 18, tier: 'good', className: 'text-emerald-400' },
-  { name: '小吉', count: 18, tier: 'normal', className: 'text-emerald-400' },
-  { name: '吉', count: 20, tier: 'normal', className: 'text-emerald-400' },
-  { name: '末吉', count: 14, tier: 'normal', className: 'text-sky-300' },
-  { name: '凶', count: 10, tier: 'bad', className: 'text-red-400' },
-  { name: '大凶', count: 3, tier: 'bad', className: 'text-red-400' },
-];
-
-
-/**
- * 運勢の項目。文言はそれぞれ3つとする。
- */
-const ITEMS: readonly { label: string; messages: Record<Tier, readonly [string, string, string]> }[] = [
-  {
-    label: '開発',
-    messages: {
-      good: ['一発でビルドが通る', '書いたコードより消したコードが多い', '半年後の自分にも読める'],
-      normal: ['小さくコミットすれば吉', 'エラー文を最後まで読めば吉', '名前付けに時間をかけよ'],
-      bad: ['原因は全角スペース', '直すと別の場所が壊れる', '保存し忘れたファイルを疑え'],
-    },
-  },
-  {
-    label: '学業',
-    messages: {
-      good: ['締切の3日前に終わる', '単位、すべて来る', '1限に間に合う'],
-      normal: ['早めに着手すれば吉', '過去の自分のノートに救われる', '提出ボタンを押したか確かめよ'],
-      bad: ['締切は昨日', '単位、404 Not Found', '目覚ましがミュート'],
-    },
-  },
-  {
-    label: '失物',
-    messages: {
-      good: ['git reflogにあり', 'Ctrl+Zで戻る', 'バックアップから出る'],
-      normal: ['ダウンロードフォルダにあり', '別のブランチにあり', '開きっぱなしのタブにあり'],
-      bad: ['rm -rfの彼方', '/tmpにあり、再起動済み', 'stashしたまま忘れる'],
-    },
-  },
-  {
-    label: '待人',
-    messages: {
-      good: ['200 OK', 'すぐにレビューが来る', '良き仲間とマージする'],
-      normal: ['202 Accepted', '遅れて来る。非同期で待て', '301 別の場所で会う'],
-      bad: ['408 Request Timeout', '既読のみ', 'awaitを忘れて来ず'],
-    },
-  },
-];
-
-
-/**
- * 番号に対応する運勢を返す。
- */
-function getFortune(number: number): typeof FORTUNES[number] {
-  // 番号の近いおみくじが同じ運勢に偏らないよう、並びを散らす（37は100と互いに素のため重複しない）
-  let rest = number * 37 % TOTAL;
-  for (const fortune of FORTUNES) {
-    if (rest < fortune.count) {
-      return fortune;
-    }
-    rest -= fortune.count;
-  }
-  return FORTUNES[0];
-}
-
-
-/**
  * 保存された、その日に引いたおみくじの番号を読み込む。
  */
 function loadNumber(storageKey: string): number | null {
   try {
-    const number = Number(localStorage.getItem(storageKey));
-    return Number.isSafeInteger(number) && number >= 1 && number <= TOTAL ? number : null;
+    return parseOmikujiNumber(localStorage.getItem(storageKey));
   } catch {
     return null; // ストレージを使用できない環境では、開くたびに引ける
   }
@@ -142,6 +51,21 @@ function saveNumber(storageKey: string, number: number): void {
 
 
 /**
+ * 結果を投稿する X（旧Twitter）の投稿画面の URL を返す。
+ */
+function getShareUrl(number: number): string {
+  // 番号を付けた URL では、結果の画像がカードに表示される
+  const url = new URL(`/?omikuji=${number}`, getSiteUrl() ?? globalThis.location.origin).href;
+  const text = [
+    `第${number}番 【${getFortune(number).name}】を引きました！`,
+    '#CuTおみくじ',
+    url,
+  ].join('\n');
+  return `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+}
+
+
+/**
  * 引いたおみくじの内容。
  */
 function Slip({ number }: { number: number }): JSX.Element {
@@ -151,15 +75,13 @@ function Slip({ number }: { number: number }): JSX.Element {
     <>
       <p>
         <span className="text-gray-400">{`第${number}番 `}</span>
-        <span className={`${fortune.className} text-xl font-bold md:text-2xl`}>{fortune.name}</span>
+        <span className="text-xl font-bold md:text-2xl" style={{ color: fortune.color }}>{fortune.name}</span>
       </p>
       <dl className="mt-2">
-        {ITEMS.map(({ label, messages }, row) => (
+        {getMessages(number).map(({ label, message }) => (
           <div key={label} className="flex gap-[1ch]">
             <dt className="shrink-0 text-gray-400">{`${label}:`}</dt>
-            <dd className="min-w-0 text-gray-100 wrap-anywhere">
-              {messages[fortune.tier][Math.floor(number / 3 ** row) % 3]}
-            </dd>
+            <dd className="min-w-0 text-gray-100 wrap-anywhere">{message}</dd>
           </div>
         ))}
       </dl>
@@ -191,7 +113,7 @@ export default function Omikuji(): JSX.Element {
     if (number !== null) {
       return;
     }
-    const drawn = Math.floor(Math.random() * TOTAL) + 1;
+    const drawn = Math.floor(Math.random() * OMIKUJI_TOTAL) + 1;
     saveNumber(storageKey, drawn);
     setNumber(drawn);
 
@@ -223,8 +145,23 @@ export default function Omikuji(): JSX.Element {
         </pre>
       </button>
 
-      <div className="min-w-0 leading-normal" role="status">
-        {isOpened && <Slip number={number} />}
+      <div className="min-w-0 leading-normal">
+        <div role="status">
+          {isOpened && <Slip number={number} />}
+        </div>
+        {isOpened && (
+          <a
+            href={getShareUrl(number)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={
+              'mt-3 inline-block rounded-md border border-gray-600 px-3 py-1.5 text-gray-100 '
+              + 'transition-colors duration-200 hover:border-emerald-400 hover:text-emerald-400'
+            }
+          >
+            ツイートする
+          </a>
+        )}
       </div>
     </div>
   );

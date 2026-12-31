@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025-2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2025-2027 KATO Hayate <dev@hayatek.jp>
 
 import { Suspense } from 'react';
 
@@ -13,6 +13,7 @@ import Bylaws from '@/components/sections/bylaws';
 import LoadingScreen from '@/components/elements/loadingScreen';
 import JsonLd from '@/components/elements/json-ld';
 import { SITE_NAME, toOrganization, toWebsite, SITE_TITLE } from '@/utils/json-ld';
+import { getFortune, parseOmikujiNumber } from '@/utils/omikuji';
 import { getSiteUrl } from '@/utils/site-url';
 
 import type { Metadata } from 'next';
@@ -27,7 +28,7 @@ const description
     + '毎週金曜日に豊田キャンパスで活動し、勉強会やチーム開発、ハッカソンに取り組んでいます。課程・学年を問わず入会できます。';
 
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   metadataBase: getSiteUrl(),
   title: SITE_TITLE,
   description,
@@ -46,6 +47,28 @@ export const metadata: Metadata = {
     site: '@chukyo_terminal',
   },
 };
+
+
+/**
+ * おみくじの番号が付いた URL（`/?omikuji=96`）では、結果の画像をカードに表示する。
+ */
+export async function generateMetadata({ searchParams }: PageProps<'/'>): Promise<Metadata> {
+  const { omikuji } = await searchParams;
+  const number = parseOmikujiNumber(omikuji);
+  if (number === null) {
+    return metadata;
+  }
+  const title = `おみくじ 第${number}番 【${getFortune(number).name}】 | ${SITE_TITLE}`;
+  return {
+    ...metadata,
+    openGraph: {
+      ...metadata.openGraph,
+      url: `/?omikuji=${number}`,
+      title,
+      images: [{ url: `/images/omikuji/${number}`, width: 1200, height: 630, alt: title }],
+    },
+  };
+}
 
 
 export default function Home(): JSX.Element {
