@@ -24,6 +24,7 @@ const NAV_ITEMS = [
   { name: '投稿', href: '/posts' },
   { name: 'Q&A', href: '/faq' },
   { name: 'お問い合わせ', href: '/contact' },
+  { name: 'クレジット', href: '/credits' },
 ];
 
 

@@ -2,14 +2,26 @@
   "name": "terminal-website",
   "version": "0.9.0",
   "private": true,
+  "homepage": "https://github.com/chukyo-terminal/terminal-website",
+  "contributors": [
+    {
+      "name": "KATO Hayate",
+      "url": "https://hayatek.jp/"
+    },
+    {
+      "name": "LimeIvy",
+      "url": "https://github.com/LimeIvy"
+    }
+  ],
   "scripts": {
-    "dev": "next dev --turbopack",
-    "build": "next build",
+    "dev": "pnpm run licenses:generate && next dev --turbopack",
+    "build": "pnpm run licenses:generate && next build",
     "build:dev": "pnpm run build --debug",
     "start": "next start",
     "lint": "eslint .",
     "lint:fix": "pnpm run lint --fix",
     "next:typegen": "next typegen",
+    "licenses:generate": "node scripts/generate-licenses.mts",
     "drz:push": "drizzle-kit push",
     "drz:gen": "drizzle-kit generate",
     "drz:mig": "drizzle-kit migrate",
@@ -56,6 +68,7 @@
     "@eslint/compat": "^2.1.1",
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^10.0.1",
+    "@quantco/pnpm-licenses": "^2.4.2",
     "@stylistic/eslint-plugin": "^6.1.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/html-to-text": "^9.0.4",

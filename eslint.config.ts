@@ -1,5 +1,5 @@
 import { fixupConfigRules } from '@eslint/compat';
-import { defineConfig } from 'eslint/config';
+import { defineConfig, globalIgnores } from 'eslint/config';
 
 // ESLint plugins
 import js from '@eslint/js';
@@ -11,6 +11,8 @@ import tsdoc from 'eslint-plugin-tsdoc';
 import unicorn from 'eslint-plugin-unicorn';
 
 export default defineConfig([
+  // ビルド時に自動で生成されるファイル
+  globalIgnores(['src/generated/*.mjs']),
   js.configs.recommended,
   unicorn.configs.recommended,
   // eslint-plugin-react などが ESLint 10 で削除された API を使うため、互換レイヤーを挟む
