@@ -218,6 +218,33 @@
   background-color: rgba(31, 41, 55, 0.4);
 }
 
+/* 注釈 */
+.markdown-body .footnote-ref {
+  margin-left: 0.1em;
+  font-size: 0.75em;
+  line-height: 0;
+}
+
+.markdown-body .footnote-ref a,
+.markdown-body .footnote-backref {
+  text-decoration: none;
+}
+
+.markdown-body .footnotes {
+  color: #9ca3af;
+  font-size: 0.875rem;
+}
+
+/* 移動先が固定ヘッダーに隠れないようにする */
+.markdown-body .footnote-ref a,
+.markdown-body .footnote-item {
+  scroll-margin-top: 6rem;
+}
+
+.markdown-body .footnote-item:target {
+  color: #f9fafb;
+}
+
 /* 区切り線・画像 */
 .markdown-body hr {
   margin-top: 2rem;

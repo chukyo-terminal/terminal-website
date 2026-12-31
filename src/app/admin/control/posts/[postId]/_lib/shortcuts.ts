@@ -58,6 +58,8 @@ export const MARKDOWN_SYNTAX_ITEMS: readonly { syntax: string; description: stri
   { syntax: '`コード`', description: 'インラインコード' },
   { syntax: '[テキスト](URL)', description: 'リンク' },
   { syntax: '![説明](URL)', description: '画像' },
+  { syntax: '[^1]', description: '注釈（本文中の付ける位置に書く）' },
+  { syntax: '[^1]: 内容', description: '注釈の内容（本文の末尾に表示される）' },
   { syntax: '- 項目', description: '箇条書き' },
   { syntax: '1. 項目', description: '番号付きリスト' },
   { syntax: '> 引用', description: '引用' },

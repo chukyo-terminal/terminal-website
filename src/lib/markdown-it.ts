@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
 
 import MarkdownIt from 'markdown-it';
+import footnote from 'markdown-it-footnote';
 
 import type { MarkdownItOptions, MarkdownIt as MarkdownItInstance, Token } from 'markdown-it';
 
@@ -16,9 +17,31 @@ const markdownItOptions: MarkdownItOptions = {
 
 
 /**
+ * 注釈（本文中の `[^1]` と、その内容を書く `[^1]: 内容`）を使えるようにするプラグイン。
+ *
+ * 注釈の内容は、書いた位置にかかわらず本文の末尾にまとめて出力する。
+ *
+ * @param md - プラグインを適用する markdown-it インスタンス
+ */
+const footnotePlugin = (md: MarkdownItInstance): void => {
+  md.use(footnote);
+  // `^[内容]` の形式は使用しない
+  md.inline.ruler.disable('footnote_inline');
+  // 同じ注釈を複数回参照しても、同じ番号で表示する（既定では2回目以降が `[1:1]` のようになる）
+  md.renderer.rules.footnote_caption = (tokens, index) => `[${Number(tokens[index].meta?.id) + 1}]`;
+
+  const defaultRenderAnchor = md.renderer.rules.footnote_anchor!;
+  md.renderer.rules.footnote_anchor = (tokens, index, options, environment, self) => {
+    tokens[index].attrSet('aria-label', '本文に戻る');
+    return defaultRenderAnchor(tokens, index, options, environment, self);
+  };
+};
+
+
+/**
  * 記事の Markdown を HTML に変換するためのインスタンス。
  */
-export const markdownIt = new MarkdownIt(markdownItOptions);
+export const markdownIt = new MarkdownIt(markdownItOptions).use(footnotePlugin);
 
 
 /**
@@ -59,7 +82,7 @@ const sourceLinePlugin = (md: MarkdownItInstance): void => {
  *
  * 公開ページと同じ設定で変換したうえで、エディタとプレビューのスクロールを同期するためにソースの行番号を出力する。
  */
-export const previewMarkdownIt = new MarkdownIt(markdownItOptions).use(sourceLinePlugin);
+export const previewMarkdownIt = new MarkdownIt(markdownItOptions).use(footnotePlugin).use(sourceLinePlugin);
 
 
 /**
