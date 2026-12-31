@@ -28,7 +28,7 @@ const GAP = 8;
 /**
  * 本文中の注釈のリンクにポインターを合わせたとき（またはキーボードでフォーカスしたとき）に、注釈の内容を表示する。
  *
- * タッチ操作では表示せず、リンクとして本文の末尾へ移動する。
+ * タッチ操作では表示せず、リンクとして本文の末尾へ移動する。注釈から本文に戻るリンクは、直前に押した位置へ戻る。
  *
  * @param properties - プロパティ
  * @returns 本文と、注釈の内容を表示するポップアップ
@@ -48,10 +48,20 @@ export default function FootnotePopup({ children }: {
     popupReference.current?.hidePopover();
   };
 
+  /**
+   * 注釈のリンクに対応する、本文の末尾の注釈を探す。
+   *
+   * @param link - 注釈のリンク
+   * @returns 注釈の要素
+   */
+  const findItem = (link: Element): Element | null => {
+    const id = link.getAttribute('href')?.slice(1);
+    return (id && containerReference.current?.querySelector(`#${CSS.escape(id)}`)) || null;
+  };
+
   const show = (link: Element): void => {
     const popup = popupReference.current;
-    const id = link.getAttribute('href')?.slice(1);
-    const item = id ? containerReference.current?.querySelector(`#${CSS.escape(id)}`) : null;
+    const item = findItem(link);
     if (!popup || !item || !link.isConnected) {
       return;
     }
@@ -154,7 +164,10 @@ export default function FootnotePopup({ children }: {
       onFocus={handleFocus}
       onBlur={scheduleHide}
       onClick={(event) => {
-        if (findLink(event.target)) {
+        const link = findLink(event.target);
+        if (link) {
+          // 同じ注釈を複数回参照している場合に、押した位置へ戻れるようにする
+          findItem(link)?.querySelector('.footnote-backref')?.setAttribute('href', `#${link.id}`);
           hide();
         }
       }}

@@ -32,6 +32,10 @@ const footnotePlugin = (md: MarkdownItInstance): void => {
 
   const defaultRenderAnchor = md.renderer.rules.footnote_anchor!;
   md.renderer.rules.footnote_anchor = (tokens, index, options, environment, self) => {
+    // 複数回参照していても、戻るリンクは1つだけ出力する（戻る位置は、番号を押したときに FootnotePopup で切り替える）
+    if (Number(tokens[index].meta?.subId) > 0) {
+      return '';
+    }
     tokens[index].attrSet('aria-label', '本文に戻る');
     return defaultRenderAnchor(tokens, index, options, environment, self);
   };
