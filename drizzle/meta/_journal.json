@@ -71,6 +71,13 @@
       "when": 1795314627550,
       "tag": "0009_seed_faqs",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798701014991,
+      "tag": "0010_flowery_franklin_richards",
+      "breakpoints": true
     }
   ]
 }
