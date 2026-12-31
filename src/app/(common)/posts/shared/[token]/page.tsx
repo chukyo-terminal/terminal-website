@@ -4,6 +4,7 @@ import { cache } from 'react';
 
 import { notFound, redirect } from 'next/navigation';
 
+import FootnotePopup from '@/components/elements/footnote-popup';
 import { markdownIt } from '@/lib/markdown-it';
 import { formatDateTime } from '@/utils/date';
 import { findSharedPost } from '@/utils/post-share-queries';
@@ -79,7 +80,9 @@ export default async function SharedPostPage({ params }: PageProperties): Promis
       )}
       <div className="h-1 w-20 bg-emerald-400 rounded"></div>
       <div className="text-gray-200">
-        <div className="markdown-body" dangerouslySetInnerHTML={{ __html: markdownIt.render(draft.content) }} />
+        <FootnotePopup>
+          <div className="markdown-body" dangerouslySetInnerHTML={{ __html: markdownIt.render(draft.content) }} />
+        </FootnotePopup>
       </div>
     </article>
   );

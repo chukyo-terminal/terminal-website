@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import { ChevronLeft, ChevronRight, FileText, GitCompareArrows, History } from 'lucide-react';
 
 import BackLink from '@/components/elements/back-link';
+import FootnotePopup from '@/components/elements/footnote-popup';
 import { FieldDiff, LineChangeStats, TextDiff } from '@/components/elements/text-diff';
 import { getAuthorPath } from '@/utils/author';
 import { formatDateTime } from '@/utils/date';
@@ -214,7 +215,9 @@ export default async function PostVersionPage({ params, searchParams }: PageProp
           </div>
           <div className="h-1 w-20 bg-emerald-400 rounded"></div>
           <div className="text-gray-200">
-            <div className="markdown-body" dangerouslySetInnerHTML={{ __html: markdownIt.render(version.content) }} />
+            <FootnotePopup>
+              <div className="markdown-body" dangerouslySetInnerHTML={{ __html: markdownIt.render(version.content) }} />
+            </FootnotePopup>
           </div>
         </article>
       )}
