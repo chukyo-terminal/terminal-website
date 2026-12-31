@@ -20,6 +20,8 @@
     "start": "next start",
     "lint": "eslint .",
     "lint:fix": "pnpm run lint --fix",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "next:typegen": "next typegen",
     "licenses:generate": "node scripts/generate-licenses.mts",
     "drz:push": "drizzle-kit push",
@@ -90,7 +92,8 @@
     "postcss-load-config": "^6.0.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "26.x"
