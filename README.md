@@ -1,7 +1,8 @@
 # Terminal公式サイト
 
 [![Build](https://github.com/chukyo-terminal/terminal-website/actions/workflows/build.yaml/badge.svg)](https://github.com/chukyo-terminal/terminal-website/actions/workflows/build.yaml)
-[![Test](https://github.com/chukyo-terminal/terminal-website/actions/workflows/test.yaml/badge.svg)](https://github.com/chukyo-terminal/terminal-website/actions/workflows/test.yaml)  
+[![Test](https://github.com/chukyo-terminal/terminal-website/actions/workflows/test.yaml/badge.svg)](https://github.com/chukyo-terminal/terminal-website/actions/workflows/test.yaml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fchukyo-terminal%2Fterminal-website%2Fbadges%2Fcoverage.json)](https://github.com/chukyo-terminal/terminal-website/actions/workflows/test.yaml)  
 ![Next.js](https://img.shields.io/badge/-Next.js-000000.svg?logo=next.js&style=for-the-badge)
 ![TailwindCSS](https://img.shields.io/badge/-TailwindCSS-000000.svg?logo=tailwindcss&style=for-the-badge)
 ![React](https://img.shields.io/badge/-React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)

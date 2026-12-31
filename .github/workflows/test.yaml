@@ -53,6 +53,8 @@ jobs:
   vitest:
     name: Vitest
     runs-on: ubuntu-latest
+    outputs:
+      coverage: ${{ steps.coverage.outputs.lines }}
     steps:
     - uses: actions/checkout@v7
     - name: Install Node.js
@@ -78,3 +80,43 @@ jobs:
         pnpm install
     - name: Run Vitest
       run: pnpm run test
+    - name: Read coverage
+      id: coverage
+      run: echo "lines=$(jq -r '.total.lines.pct' coverage/coverage-summary.json)" >> "$GITHUB_OUTPUT"
+
+  coverage-badge:
+    name: Coverage badge
+    needs: vitest
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v7
+    # README のバッジ (Shields.io) が読む JSON だけを、main と履歴を共有しない badges ブランチに置く
+    - name: Create coverage.json on an orphan branch
+      env:
+        COVERAGE: ${{ needs.vitest.outputs.coverage }}
+      run: |
+        git switch --orphan badges
+        jq -n --argjson pct "$COVERAGE" '{
+          schemaVersion: 1,
+          label: "coverage",
+          message: "\($pct)%",
+          color: (
+            if $pct >= 90 then "brightgreen"
+            elif $pct >= 80 then "green"
+            elif $pct >= 70 then "yellow"
+            elif $pct >= 60 then "orange"
+            else "red" end
+          )
+        }' > coverage.json
+    - name: Commit and push
+      uses: EndBug/add-and-commit@v11
+      with:
+        add: coverage.json
+        message: 'chore: カバレッジのバッジを更新'
+        commit: --signoff
+        default_author: github_actions
+        fetch: false
+        push: origin badges --force

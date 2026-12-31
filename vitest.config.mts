@@ -10,6 +10,12 @@ export default defineConfig({
     env: {
       LOG_LEVEL: 'silent',
     },
+    coverage: {
+      enabled: true,
+      provider: 'v8',
+      reporter: ['text', 'json', 'json-summary', 'html'],
+      include: ['src/**/*.{ts,tsx}']
+    },
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true,
