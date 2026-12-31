@@ -65,6 +65,17 @@ function toJstParts(date: Date): { year: number; month: string; day: string; hou
 
 
 /**
+ * 日時の年を日本標準時で返す。
+ *
+ * @param date - 日時
+ * @returns 年
+ */
+export function getJstYear(date: Date): number {
+  return toJstParts(date).year;
+}
+
+
+/**
  * 日付を日本標準時でフォーマットする。
  *
  * @param date - 日時
