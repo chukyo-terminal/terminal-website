@@ -192,6 +192,51 @@ export const insertLink = insertLinkMarkup(false);
 export const insertImage = insertLinkMarkup(true);
 
 
+/**
+ * 注釈の内容を挿入するときのひな形。
+ */
+const FOOTNOTE_PLACEHOLDER = '注釈の内容';
+
+
+/**
+ * 注釈を挿入する。
+ *
+ * 選択範囲の直後に `[^番号]` を、本文の末尾にその内容を書く行を挿入し、内容を選択状態にする。
+ *
+ * @param view - エディタ
+ * @returns 常に `true`
+ */
+export const insertFootnote: MarkdownCommand = (view) => {
+  const { state } = view;
+  const position = state.selection.main.to;
+  const text = state.doc.toString();
+  const usedNumbers = [...text.matchAll(/\[\^(\d+)\]/g)].map((match) => Number(match[1]));
+  const number = Math.max(0, ...usedNumbers) + 1;
+  const reference = `[^${number}]`;
+
+  // 末尾の行が注釈の内容であれば続けて書き、それ以外の場合は空行を挟む
+  const body = text.slice(0, position) + reference + text.slice(position);
+  const trimmedBody = body.trimEnd();
+  const lastLine = trimmedBody.slice(trimmedBody.lastIndexOf('\n') + 1);
+  const requiredBreaks = /^\[\^[^\s[\]^]+\]:/.test(lastLine) ? 1 : 2;
+  const existingBreaks = body.slice(trimmedBody.length).split('\n').length - 1;
+  const definition = `${'\n'.repeat(Math.max(0, requiredBreaks - existingBreaks))}${reference}: `;
+
+  const start = body.length + definition.length;
+  view.dispatch({
+    changes: [
+      { from: position, insert: reference },
+      { from: state.doc.length, insert: `${definition}${FOOTNOTE_PLACEHOLDER}` },
+    ],
+    selection: EditorSelection.range(start, start + FOOTNOTE_PLACEHOLDER.length),
+    scrollIntoView: true,
+    userEvent: 'input',
+  });
+  view.focus();
+  return true;
+};
+
+
 /* ---------------------------------------------------------------------------------------------------------------------
  * 行単位の装飾
  * ------------------------------------------------------------------------------------------------------------------ */

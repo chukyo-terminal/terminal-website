@@ -8,14 +8,15 @@ import { redo, undo } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
 import {
   ArrowDownUp, Bold, Code, Heading2, Heading3, ImageIcon, ImagePlus, Italic, Keyboard, LinkIcon, List, ListOrdered,
-  Maximize2, Minimize2, Minus, Redo2, Search, SquareCode, Strikethrough, Table, TextQuote, Undo2,
+  Maximize2, Minimize2, Minus, Redo2, Search, SquareCode, Strikethrough, Superscript, Table,
+  TextQuote, Undo2,
 } from 'lucide-react';
 
 import { ToolbarButton, ViewModeSwitch } from '@/components/elements/view-mode-switch';
 
 import {
-  insertCodeBlock, insertHorizontalRule, insertImage, insertLink, insertTable, toggleBlockquote, toggleBold,
-  toggleHeading, toggleInlineCode, toggleItalic, toggleList, toggleStrikethrough,
+  insertCodeBlock, insertFootnote, insertHorizontalRule, insertImage, insertLink, insertTable, toggleBlockquote,
+  toggleBold, toggleHeading, toggleInlineCode, toggleItalic, toggleList, toggleStrikethrough,
 } from '../_lib/markdown-commands';
 import { SHORTCUT_KEYS, formatShortcut, useIsApplePlatform } from '../_lib/shortcuts';
 
@@ -59,6 +60,7 @@ const COMMAND_GROUPS: readonly (readonly CommandItem[])[] = [
     { label: 'リンク', icon: LinkIcon, command: insertLink, shortcut: SHORTCUT_KEYS.link },
     { label: '画像を挿入（アップロード済みの画像から選択・アップロード）', icon: ImagePlus, action: 'insertImage' },
     { label: '画像（URL を指定）', icon: ImageIcon, command: insertImage },
+    { label: '注釈', icon: Superscript, command: insertFootnote },
   ],
   [
     { label: '箇条書き', icon: List, command: toggleList('bullet') },

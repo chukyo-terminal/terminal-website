@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef
 
 import DOMPurify from 'dompurify';
 
+import FootnotePopup from '@/components/elements/footnote-popup';
 import { previewMarkdownIt } from '@/lib/markdown-it';
 import { formatDateTime } from '@/utils/date';
 import '@/styles/markdown.css';
@@ -264,7 +265,13 @@ export default function MarkdownPreview({
     body = <p className="text-gray-500">本文が入力されていません。</p>;
   } else {
     body = (
-      <div ref={contentReference} className="markdown-body text-gray-200" dangerouslySetInnerHTML={{ __html: html }} />
+      <FootnotePopup>
+        <div
+          ref={contentReference}
+          className="markdown-body text-gray-200"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      </FootnotePopup>
     );
   }
 

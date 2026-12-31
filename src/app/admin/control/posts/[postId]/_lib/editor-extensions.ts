@@ -5,6 +5,14 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 
+import type { markdown } from '@codemirror/lang-markdown';
+
+
+/**
+ * 注釈の内容を書く行の、先頭のラベルのパターン。
+ */
+const FOOTNOTE_DEFINITION_PATTERN = /^\[\^[^\s[\]^]+\]:/;
+
 
 /**
  * 選択範囲の背景に対応するセレクタ。
@@ -163,6 +171,51 @@ export const markdownHighlightStyle = HighlightStyle.define([
   { tag: tags.attributeName, color: '#fca5a5' },
   { tag: tags.attributeValue, color: '#86efac' },
 ]);
+
+
+/**
+ * 注釈（`[^1]` と `[^1]: 内容`）の構文。
+ *
+ * 標準ではリンクの参照定義として解釈され、注釈の内容が URL として強調表示されてしまうため、専用の構文として扱う。
+ */
+export const footnoteSyntax: NonNullable<Parameters<typeof markdown>[0]>['extensions'] = {
+  defineNodes: [
+    { name: 'FootnoteReference', style: tags.link },
+    { name: 'FootnoteDefinition', block: true },
+    { name: 'FootnoteLabel', style: tags.labelName },
+  ],
+  parseInline: [{
+    name: 'FootnoteReference',
+    before: 'Link',
+    parse(context, next, position) {
+      if (next !== 91 /* [ */) {
+        return -1;
+      }
+      const match = /^\[\^[^\s[\]^]+\]/.exec(context.slice(position, context.end));
+      return match
+        ? context.addElement(context.elt('FootnoteReference', position, position + match[0].length))
+        : -1;
+    },
+  }],
+  parseBlock: [{
+    name: 'FootnoteDefinition',
+    parse(context, line) {
+      const match = FOOTNOTE_DEFINITION_PATTERN.exec(line.text.slice(line.pos));
+      if (!match) {
+        return false;
+      }
+      const from = context.lineStart + line.pos;
+      const contentFrom = from + match[0].length;
+      context.addElement(context.elt('FootnoteDefinition', from, context.lineStart + line.text.length, [
+        context.elt('FootnoteLabel', from, contentFrom),
+        ...context.parser.parseInline(line.text.slice(line.pos + match[0].length), contentFrom),
+      ]));
+      context.nextLine();
+      return true;
+    },
+    endLeaf: (_context, line) => FOOTNOTE_DEFINITION_PATTERN.test(line.text.slice(line.pos)),
+  }],
+};
 
 
 /**

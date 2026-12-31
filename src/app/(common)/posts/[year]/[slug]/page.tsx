@@ -8,6 +8,7 @@ import { and, count, eq, gte, isNotNull, lt } from 'drizzle-orm';
 import { History } from 'lucide-react';
 
 import PostFeedback from './_components/post-feedback';
+import FootnotePopup from '@/components/elements/footnote-popup';
 import JsonLd from '@/components/elements/json-ld';
 import { postCommentsTable, postContentsTable, postRatingsTable, publishedPostsView } from '@/db/schema';
 import { db } from '@/lib/drizzle';
@@ -312,7 +313,9 @@ export default async function Post(
       </div>
       <div className="h-1 w-20 bg-emerald-400 rounded"></div>
       <div className="space-y-16 text-gray-200">
-        <div className="markdown-body" dangerouslySetInnerHTML={{ __html: contentHtml }} />
+        <FootnotePopup>
+          <div className="markdown-body" dangerouslySetInnerHTML={{ __html: contentHtml }} />
+        </FootnotePopup>
       </div>
       <PostFeedback
         postId={postId}

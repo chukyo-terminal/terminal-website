@@ -14,7 +14,7 @@ import {
   highlightSpecialChars, keymap, lineNumbers, placeholder, rectangularSelection,
 } from '@codemirror/view';
 
-import { editorTheme, japanesePhrases, markdownHighlightStyle } from '../_lib/editor-extensions';
+import { editorTheme, footnoteSyntax, japanesePhrases, markdownHighlightStyle } from '../_lib/editor-extensions';
 import { markdownShortcutKeymap } from '../_lib/markdown-commands';
 
 import type { JSX } from 'react';
@@ -110,7 +110,7 @@ export default function MarkdownEditor({
           highlightActiveLine(),
           highlightSelectionMatches(),
           search({ top: true }),
-          markdown({ base: markdownLanguage, completeHTMLTags: false }),
+          markdown({ base: markdownLanguage, completeHTMLTags: false, extensions: footnoteSyntax }),
           syntaxHighlighting(markdownHighlightStyle),
           EditorView.lineWrapping,
           EditorView.contentAttributes.of({ 'aria-label': '本文（Markdown）' }),
