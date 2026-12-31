@@ -150,6 +150,7 @@ yarn.lock
 bun.lock
 
 /src/generated/prisma
+/src/generated/*.mjs
 
 /compose.override.yaml
 !/compose.override.yaml.sample

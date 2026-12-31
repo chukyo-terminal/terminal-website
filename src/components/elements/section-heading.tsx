@@ -18,7 +18,7 @@ export default function SectionHeading({ icon: Icon, level: Heading = 'h2', chil
   return (
     <div className="space-y-4">
       <Heading className="flex items-center text-4xl font-bold text-emerald-400">
-        <Icon className="mr-2 h-8 w-8" aria-hidden />
+        <Icon className="mr-2 h-8 w-8 shrink-0" aria-hidden />
         {children}
       </Heading>
       <div className="h-1 w-20 rounded bg-emerald-400" />
