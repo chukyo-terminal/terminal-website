@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: PageProperties): Promise<Meta
 
 
 /**
- * 記事の著者のプロフィール（名前・自己紹介・連携したアカウント・公開されている記事）を表示する。
+ * 記事の著者のプロフィール（名前・肩書・自己紹介・連携したアカウント・公開されている記事）を表示する。
  *
  * @param properties - プロパティ
  * @returns 著者のプロフィールページ
@@ -77,6 +77,12 @@ export default async function AuthorPage({ params }: PageProperties): Promise<JS
         />
       )}
       <SectionHeading icon={UserRound} level="h1">{author.name}</SectionHeading>
+
+      {author.titles.length > 0 && (
+        <ul aria-label="肩書" className="flex flex-wrap gap-x-6 gap-y-1 text-gray-300">
+          {author.titles.map((title) => <li key={title}>{title}</li>)}
+        </ul>
+      )}
 
       {author.bio && (
         <div className="max-w-3xl space-y-2">

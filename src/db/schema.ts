@@ -24,7 +24,7 @@ const bytea = customType<{ data: Buffer; driverData: Buffer }>({
  * ユーザー情報テーブル
  *
  * LDAP（cut-auth）の会員のうち、管理画面を利用するユーザーを保存する（初めてログインしたときに追加する）。会員の情報（会員ID・CU_ID・氏名・メールアドレス・在籍状況・
- * 連携したアカウント）は LDAP の写しで、ログイン時と定期的な同期で上書きする。表示名と自己紹介だけは、このサイトで管理する。
+ * 連携したアカウント）は LDAP の写しで、ログイン時と定期的な同期で上書きする。表示名・自己紹介・公開する役職の選択だけは、このサイトで管理する。
  * 他のテーブルからは、LDAP の会員IDではなく `id` で参照する（LDAP から会員がいなくなっても、投稿などを残すため）。
  *
  * 管理画面を利用できるかどうかは在籍状況で、権限は LDAP の役職と所属で決まるため、このテーブルには保存しない。
@@ -47,6 +47,8 @@ export const usersTable = pgTable(
     bio: text(),
     /** 自己紹介の最終更新日時（一度も変更していない場合は `null`） */
     bioUpdatedAt: timestamp('bio_updated_at', { mode: 'date', precision: 3, withTimezone: true }),
+    /** 著者のプロフィールページで公開する役職の DN（基点からの相対 DN。一度も選んでいない場合は `null` で、既定の役職を公開する） */
+    publicRoleDns: text('public_role_dns').array(),
     /** メールアドレス */
     email: varchar({ length: 254 }),
     /** 在籍状況（LDAP の `cutMembershipStatus`。同期する前や、LDAP に会員がいない場合は `null`） */

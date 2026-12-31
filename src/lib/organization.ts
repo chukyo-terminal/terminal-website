@@ -44,6 +44,8 @@ export type Department = {
 export type OrganizationRole = {
   /** DN（基点からの相対 DN） */
   dn: string;
+  /** 役職名（例: `課長`） */
+  name: string;
   /** 在任者の会員ID */
   occupantIds: string[];
   /** 代理元の役職の DN */
@@ -128,8 +130,8 @@ async function fetchOrganization(): Promise<Organization> {
     departments,
     roles: entries
       .filter((entry) => entry.type === 'role')
-      .map(({ dn, occupantIds, deputyOf, superiors }) => ({
-        dn, occupantIds: toCurrentIds(occupantIds), deputyOf, superiors,
+      .map(({ dn, name, occupantIds, deputyOf, superiors }) => ({
+        dn, name, occupantIds: toCurrentIds(occupantIds), deputyOf, superiors,
       })),
     boardRoleDns,
     memberNames,
@@ -202,6 +204,20 @@ export function isBureau(dn: string): boolean {
 
 
 /**
+ * 部署が課（局の直下の部署）かどうかを判定する。
+ *
+ * @param organization - 組織
+ * @param dn - 部署の DN
+ * @returns 課の場合は `true`
+ */
+export function isDivision(organization: Organization, dn: string): boolean {
+  const parentDn = getParentDn(dn);
+  // 役員会（部署ではない）の配下の委員会を除く
+  return isBureau(parentDn) && organization.departments.has(parentDn);
+}
+
+
+/**
  * 役職を DN で探す。
  *
  * @param organization - 組織
@@ -239,6 +255,87 @@ export function findHeadRole(organization: Organization, departmentDn: string): 
  */
 export function getDeputyIds(organization: Organization, roleDn: string): string[] {
   return organization.roles.filter((role) => role.deputyOf.includes(roleDn)).flatMap((role) => role.occupantIds);
+}
+
+
+/**
+ * 役職の表示名を返す。部署名を付けるが、役員会の直下の役職と、役員会の直下の委員会の役職は、役職名だけにする（cluvela と同じ）。
+ *
+ * @param organization - 組織
+ * @param role - 役職
+ * @returns 表示名（例: `システム開発課 課長`・`会長`）
+ */
+function getRoleDisplayName(organization: Organization, role: OrganizationRole): string {
+  const department = organization.departments.get(getParentDn(role.dn));
+  return department && getParentDn(department.dn) !== BOARD_DN ? `${department.name} ${role.name}` : role.name;
+}
+
+
+/**
+ * 役職が副課長以上（役員会の配下の役職か、局・課の長とその代理）かどうかを判定する。
+ *
+ * @param organization - 組織
+ * @param role - 役職
+ * @returns 副課長以上の場合は `true`
+ */
+function isDeputyChiefOrAbove(organization: Organization, role: OrganizationRole): boolean {
+  if (isUnder(role.dn, BOARD_DN)) {
+    return true;
+  }
+  const departmentDn = getParentDn(role.dn);
+  if (!isBureau(departmentDn) && !isDivision(organization, departmentDn)) {
+    return false;
+  }
+  const head = findHeadRole(organization, departmentDn);
+  return head !== undefined && (role.dn === head.dn || role.deputyOf.includes(head.dn));
+}
+
+
+/**
+ * 会員の肩書（就いている役職）。
+ */
+export type MemberTitle = {
+  /** 役職の DN（基点からの相対 DN） */
+  dn: string;
+  /** 表示名（例: `システム開発課 課長`） */
+  name: string;
+  /** 著者のプロフィールページで公開するかどうか */
+  isPublic: boolean;
+};
+
+
+/**
+ * 役職を表示する順番（役員会の役職が最初で、次に上位の部署の役職）を返す。
+ *
+ * @param dn - 役職の DN
+ * @returns 順番を表す数値（小さいほど先に表示する）
+ */
+function getRoleRank(dn: string): number {
+  return isUnder(dn, BOARD_DN) ? 0 : dn.split(/(?<!\\),/).length;
+}
+
+
+/**
+ * 会員の肩書を取得する。
+ *
+ * @param organization - 組織
+ * @param memberId - 会員ID
+ * @param publicRoleDns - 会員が公開することを選んだ役職の DN（一度も選んでいない場合は `null` で、副課長以上の役職を公開する）
+ * @returns 肩書（役員会の役職、上位の部署の役職の順）
+ */
+export function getMemberTitles(
+  organization: Organization,
+  memberId: string,
+  publicRoleDns: readonly string[] | null,
+): MemberTitle[] {
+  return organization.roles
+    .filter((role) => role.occupantIds.includes(memberId))
+    .toSorted((a, b) => getRoleRank(a.dn) - getRoleRank(b.dn) || a.dn.localeCompare(b.dn))
+    .map((role) => ({
+      dn: role.dn,
+      name: getRoleDisplayName(organization, role),
+      isPublic: publicRoleDns ? publicRoleDns.includes(role.dn) : isDeputyChiefOrAbove(organization, role),
+    }));
 }
 
 

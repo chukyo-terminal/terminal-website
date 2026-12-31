@@ -53,6 +53,21 @@ export type ProfileFormValues = z.input<typeof ProfileFormSchema>;
 
 
 /**
+ * 自分のプロフィールの編集フォームのスキーマ定義。
+ */
+export const OwnProfileFormSchema = ProfileFormSchema.extend({
+  /** 公開する役職の DN（選択を変更しない場合は `null`） */
+  publicRoleDns: z.array(z.string()).nullable(),
+});
+
+
+/**
+ * 自分のプロフィールの編集フォームの入力値。
+ */
+export type OwnProfileFormValues = z.input<typeof OwnProfileFormSchema>;
+
+
+/**
  * 表示名か自己紹介を設定している会員。
  */
 export type MemberProfile = ProfileFormValues & {

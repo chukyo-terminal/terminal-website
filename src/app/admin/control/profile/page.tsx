@@ -4,17 +4,22 @@ import { and, asc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 
 import MemberProfileManager from './_components/member-profile-manager';
 import ProfileForm from './_components/profile-form';
-import { ProfileFormSchema } from './_lib/profile';
+import { OwnProfileFormSchema, ProfileFormSchema } from './_lib/profile';
 import NewTabLink from '@/components/elements/new-tab-link';
 import { publishedPostsView, usersTable } from '@/db/schema';
-import { checkPermission, getCurrentUserId, requirePermission, shouldShowAdminFeatures } from '@/lib/auth';
+import {
+  checkPermission, getCurrentAccount, ORGANIZATION_ERROR, requirePermission, shouldShowAdminFeatures,
+} from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 import { logger } from '@/lib/logger';
+import { getMemberTitles, loadOrganization } from '@/lib/organization';
 import { getAuthorPath } from '@/utils/author';
 
 import type { JSX } from 'react';
 import type { ActionResult } from '@/types';
-import type { MemberProfile, ProfileFormValues } from './_lib/profile';
+import type { Account } from '@/lib/account';
+import type { MemberTitle } from '@/lib/organization';
+import type { MemberProfile, OwnProfileFormValues, ProfileFormValues } from './_lib/profile';
 
 export const dynamic = 'force-dynamic';
 
@@ -65,6 +70,31 @@ function toProfileUpdate({ displayName, bio }: ProfileFormValues) {
 
 
 /**
+ * ユーザーの肩書を LDAP から取得する。
+ *
+ * @param account - ユーザー
+ * @param publicRoleDns - 公開することを選んだ役職の DN（一度も選んでいない場合は `null`）
+ * @param options - `isFresh` が `true` の場合は、組織の情報を読み込み直す
+ * @returns 肩書。LDAP から取得できない場合は `null`
+ */
+async function findTitles(
+  account: Account,
+  publicRoleDns: string[] | null,
+  options: { isFresh?: boolean } = {},
+): Promise<MemberTitle[] | null> {
+  if (account.memberId === null) {
+    return [];
+  }
+  try {
+    return getMemberTitles(await loadOrganization(options), account.memberId, publicRoleDns);
+  } catch (e) {
+    logger.error({ err: e }, 'Failed to load organization from LDAP');
+    return null;
+  }
+}
+
+
+/**
  * ログインしているユーザーの、著者のプロフィールの編集ページを生成する。管理者には、ほかの会員のプロフィールも表示する。
  *
  * @returns 生成したページ
@@ -73,7 +103,11 @@ export default async function ProfilePage(): Promise<JSX.Element> {
   const account = await requirePermission('member');
   const [user, publicPosts, memberProfiles] = await Promise.all([
     db
-      .select({ displayName: usersTable.displayName, bio: usersTable.bio })
+      .select({
+        displayName: usersTable.displayName,
+        bio: usersTable.bio,
+        publicRoleDns: usersTable.publicRoleDns,
+      })
       .from(usersTable)
       .where(eq(usersTable.id, account.id))
       .then((result) => result.at(0)),
@@ -85,22 +119,34 @@ export default async function ProfilePage(): Promise<JSX.Element> {
       .limit(1),
     shouldShowAdminFeatures().then((isAdmin) => (isAdmin ? selectMemberProfiles(account.id) : null)),
   ]);
+  const titles = await findTitles(account, user?.publicRoleDns ?? null);
 
-  async function handleSave(values: ProfileFormValues): Promise<ActionResult> {
+  async function handleSave(values: OwnProfileFormValues): Promise<ActionResult> {
     'use server';
-    const userId = await getCurrentUserId();
-    if (userId === null) {
+    const currentAccount = await getCurrentAccount();
+    if (!currentAccount) {
       return { ok: false, error: 'ログインしてください。' };
     }
-    const parsed = ProfileFormSchema.safeParse(values);
+    const parsed = OwnProfileFormSchema.safeParse(values);
     if (!parsed.success) {
       return { ok: false, error: parsed.error.issues[0]?.message ?? '入力内容が正しくありません。' };
+    }
+    const { publicRoleDns } = parsed.data;
+    if (publicRoleDns) {
+      const currentTitles = await findTitles(currentAccount, null, { isFresh: true });
+      if (!currentTitles) {
+        return { ok: false, error: ORGANIZATION_ERROR };
+      }
+      const heldRoleDns = new Set(currentTitles.map(({ dn }) => dn));
+      if (publicRoleDns.some((dn) => !heldRoleDns.has(dn))) {
+        return { ok: false, error: '現在就いていない役職が含まれています。ページを再読み込みしてください。' };
+      }
     }
     try {
       await db
         .update(usersTable)
-        .set(toProfileUpdate(parsed.data))
-        .where(eq(usersTable.id, userId));
+        .set({ ...toProfileUpdate(parsed.data), ...(publicRoleDns && { publicRoleDns }) })
+        .where(eq(usersTable.id, currentAccount.id));
       return { ok: true };
     } catch (e) {
       logger.error({ err: e }, 'Failed to save profile');
@@ -143,6 +189,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
       <ProfileForm
         name={account.name}
         initialValues={{ displayName: user?.displayName ?? '', bio: user?.bio ?? '' }}
+        titles={titles}
         onSave={handleSave}
       />
       {memberProfiles && <MemberProfileManager initialMembers={memberProfiles} onUpdate={handleUpdateMember} />}

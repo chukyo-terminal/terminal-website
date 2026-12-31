@@ -2,6 +2,7 @@
 
 import {
   findHeadRole, findRole, getDeputyIds, getParentDn, getSiteDepartmentDn, getSiteDepartmentMemberIds, isBureau,
+  isDivision,
 } from '@/lib/organization';
 import { REVIEW_STAGES } from '@/utils/review';
 
@@ -97,11 +98,7 @@ function getExecutiveRoles(organization: Organization): OrganizationRole[] {
  * @returns 課
  */
 function getDivisions(organization: Organization): Department[] {
-  return [...organization.departments.values()].filter(({ dn }) => {
-    const parentDn = getParentDn(dn);
-    // 役員会（部署ではない）の配下の委員会を除く
-    return isBureau(parentDn) && organization.departments.has(parentDn);
-  });
+  return [...organization.departments.values()].filter(({ dn }) => isDivision(organization, dn));
 }
 
 
