@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
 
-import { DrizzleQueryError, and, asc, eq, inArray, or } from 'drizzle-orm';
+import { DrizzleQueryError, and, asc, desc, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { PostgresError } from 'pg-error-enum';
 
-import { postTagsTable, tagsTable } from '@/db/schema';
+import { postContentsTable, postTagsTable, postsTable, tagsTable } from '@/db/schema';
+import { getFiscalYear } from '@/utils/date';
 import { ReviewRequiredError } from '@/utils/post-publish';
 
 import type { db } from '@/lib/drizzle';
@@ -67,6 +68,40 @@ export function toErrorMessage(e: unknown, fallback: string): string {
       return fallback;
     }
   }
+}
+
+
+/**
+ * スラッグがほかの記事で使われている場合に、利用者に表示するメッセージを返す。
+ *
+ * 記事の URL は公開年度ごとに一意なので、同じ年度に公開した記事だけを重複とみなす。
+ * 未公開の記事は、データベースの制約では公開するまで重複を検出できないため、今年度に公開するものとして判定する。
+ *
+ * @param executor - クエリを実行するオブジェクト
+ * @param slug - スラッグ
+ * @param post - スラッグを設定する記事（新しく作成する場合は省略する）
+ * @returns メッセージ。使われていない場合は `null`
+ */
+export async function findSlugConflict(
+  executor: Pick<Transaction, 'select'>,
+  slug: string,
+  post?: { id: number; year: number | null },
+): Promise<string | null> {
+  const currentYear = getFiscalYear(new Date());
+  const year = post?.year ?? currentYear;
+  const conflict = await executor
+    .select({ title: postContentsTable.title })
+    .from(postsTable)
+    .innerJoin(postContentsTable, eq(postContentsTable.postId, postsTable.id))
+    .where(and(
+      eq(postsTable.slug, slug),
+      year === currentYear ? or(eq(postsTable.year, year), isNull(postsTable.year)) : eq(postsTable.year, year),
+      post && ne(postsTable.id, post.id),
+    ))
+    .orderBy(asc(postsTable.id), desc(postContentsTable.identifier))
+    .limit(1)
+    .then((rows) => rows.at(0));
+  return conflict ? `スラッグ「${slug}」は記事「${conflict.title}」で使われています。` : null;
 }
 
 

@@ -4,7 +4,7 @@ import { and, asc, count, eq } from 'drizzle-orm';
 
 import Editor from './_components/editor';
 import PostViewer from './_components/post-viewer';
-import { PostActionError, selectPostTags, syncPostTags, toErrorMessage } from './_lib/post-actions';
+import { PostActionError, findSlugConflict, selectPostTags, syncPostTags, toErrorMessage } from './_lib/post-actions';
 import { PostFormSchema, isSameTags, normalizeDescription } from './_lib/post-form';
 import { checkPostPermission } from './_lib/post-permission';
 import { db } from '@/lib/drizzle';
@@ -171,6 +171,13 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
             ok: false,
             error: '公開済みの記事のスラッグ・非公開設定・タグは、管理者だけが変更できます。画面を再読み込みしてください。',
           };
+        }
+
+        const slugConflict = currentPost.slug === data.slug
+          ? null
+          : await findSlugConflict(tx, data.slug, currentPost);
+        if (slugConflict) {
+          return { ok: false, error: slugConflict };
         }
 
         const isContentChanged = latest.title !== data.title

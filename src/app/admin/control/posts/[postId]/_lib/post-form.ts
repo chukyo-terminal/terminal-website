@@ -73,6 +73,12 @@ export const PostFormSchema = PostFormValuesSchema.extend({
 
 
 /**
+ * 新規投稿の入力内容のスキーマ。
+ */
+export const NewPostSchema = PostFormSchema.pick({ title: true, slug: true });
+
+
+/**
  * 記事編集フォームの値。
  */
 export type PostFormValues = z.infer<typeof PostFormValuesSchema>;
@@ -94,6 +100,23 @@ export type TagOption = PostTag & {
 
 
 export type { PostStatus } from '../../_lib/post-status';
+
+
+/**
+ * 新規投稿の作成処理の結果。
+ */
+export type CreatePostResult =
+  | {
+    ok: true;
+    /** 作成した投稿の ID */
+    postId: number;
+  }
+  | {
+    ok: false;
+    error: string;
+    /** スラッグがほかの記事で使われているために失敗したかどうか */
+    isSlugConflict?: boolean;
+  };
 
 
 /**
@@ -126,6 +149,17 @@ export type PublishResult =
     isFirstPublication: boolean;
   }
   | { ok: false; error: string };
+
+
+/**
+ * 入力中のスラッグを整える（大文字は小文字に、空白とアンダースコアはハイフンに置き換える）。
+ *
+ * @param value - 入力されたスラッグ
+ * @returns 整えたスラッグ
+ */
+export function normalizeSlugInput(value: string): string {
+  return value.toLowerCase().replaceAll(/[\s_]+/g, '-');
+}
 
 
 /**

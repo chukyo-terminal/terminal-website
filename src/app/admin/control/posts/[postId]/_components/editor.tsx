@@ -32,16 +32,17 @@ import ShareDialog from './share-dialog';
 import ShortcutHelpModal from './shortcut-help-modal';
 import TagInput from './tag-input';
 import { ReviewProgress, ReviewStatusBadge } from '../../../reviews/_components/review-status';
+import Field from '../../_components/field';
 import { PostStatusBadge, PrivateBadge, ScheduledBadge } from '../../_components/post-status-badge';
 import { createUploadPlaceholder, insertImageLines, replaceUploadPlaceholder } from '../_lib/image-insertion';
 import {
   MAX_TAGS_PER_POST, PostFormSchema, PostFormValuesSchema, RECOMMENDED_DESCRIPTION_LENGTH, isSamePostFormValues,
-  normalizeDescription,
+  normalizeDescription, normalizeSlugInput,
 } from '../_lib/post-form';
 import { getEditorScrollPosition } from '../_lib/scroll-sync';
 import { SHORTCUT_KEYS, formatShortcut, useIsApplePlatform } from '../_lib/shortcuts';
 
-import type { JSX, MouseEvent, ReactNode } from 'react';
+import type { JSX, MouseEvent } from 'react';
 import type { CursorInfo } from './markdown-editor';
 import type { MarkdownPreviewHandle } from './markdown-preview';
 import type { MarkdownCommand } from '../_lib/markdown-commands';
@@ -233,39 +234,6 @@ function openShareWindow(result: Extract<PublishResult, { ok: true }>, twitterUs
     url,
   ].filter(Boolean).join('\n');
   globalThis.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
-}
-
-
-/**
- * ラベル付きの入力欄。
- *
- * @param properties - プロパティ
- * @returns 入力欄
- */
-function Field({
-  label,
-  htmlFor,
-  aside,
-  error,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  /** ラベルの右側に表示する補足 */
-  aside?: ReactNode;
-  error?: string;
-  children: ReactNode;
-}): JSX.Element {
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={htmlFor} className="text-sm font-medium text-gray-300">{label}</label>
-        {aside}
-      </div>
-      {children}
-      {error && <p id={`${htmlFor}-error`} className="text-xs text-red-400">{error}</p>}
-    </div>
-  );
 }
 
 
@@ -1112,7 +1080,7 @@ export default function Editor({
               id="post-slug"
               type="text"
               value={values.slug}
-              onChange={(event) => updateField('slug', event.target.value.toLowerCase().replaceAll(/[\s_]+/g, '-'))}
+              onChange={(event) => updateField('slug', normalizeSlugInput(event.target.value))}
               placeholder="example-post"
               disabled={!canEditSettings}
               spellCheck={false}
