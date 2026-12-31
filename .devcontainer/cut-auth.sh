@@ -72,6 +72,11 @@ member 7 "開発 七郎" t999907 active
 member 8 "開発 八郎" t999908 active
 member 9 "開発 九郎" t999909 active
 member 10 "開発 十郎" t999910 active
+member 11 "開発 一般" t999911 active
+member 12 "開発 休眠" t999912 inactive
+member 13 "開発 制限" t999913 restricted
+# ログインできないことを確かめるための、退会した会員
+member 14 "開発 退会" t999914 withdrawn
 
 # department <DN> <名前>: 部署がなければ追加する。以下、DN は ou=organization からの相対 DN
 department() {
@@ -141,6 +146,48 @@ role "cn=legal-manager,$executive" 法務 5 "cn=vice-president,$executive"
 department "$audit" 監査委員会
 role "cn=operational-auditor,$audit" 運営監査 9
 
+# 著者のプロフィールページに表示する、連携したアカウント。cutExternalAccount は CluVela が追加する属性なので、
+# cut-auth の LDAP にはスキーマと、公式サイトが読み取る権限を足す (docs/cut-auth.md)
+modify() { dc exec -T ldap ldapmodify -Q -Y EXTERNAL -H "$LDAPI" >/dev/null; }
+search() { dc exec -T ldap ldapsearch -Q -LLL -o ldif-wrap=no -Y EXTERNAL -H "$LDAPI" "$@" </dev/null; }
+# (grep -q に直接パイプすると、pipefail では先に終了した grep のせいで失敗になることがある)
+if ! grep -qF "NAME 'cutExternalAccount'" <<<"$(search -b cn=schema -s base attributeTypes)"; then
+    modify <<LDIF
+dn: cn=schema
+changetype: modify
+add: attributeTypes
+attributeTypes: ( 1.3.6.1.4.1.66696.1.4.1.1 NAME 'cutExternalAccount' DESC 'Linked account of an external service: <provider>:<id> <JSON>' EQUALITY caseExactMatch SUBSTR caseExactSubstringsMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.15 X-ORIGIN 'Chukyo University Terminal' )
+-
+add: objectClasses
+objectClasses: ( 1.3.6.1.4.1.66696.1.4.2.1 NAME 'cutExternalAccountHolder' DESC 'An entry that has linked accounts of external services' SUP top AUXILIARY MAY cutExternalAccount X-ORIGIN 'Chukyo University Terminal' )
+LDIF
+fi
+acl_name="terminal-website: external accounts"
+if ! grep -qF "$acl_name" <<<"$(search -b "$PEOPLE" -s base aci)"; then
+    modify <<LDIF
+dn: $PEOPLE
+changetype: modify
+add: aci
+aci: (targetattr="cutExternalAccount")(version 3.0; acl "$acl_name"; allow (read,search,compare) userdn="ldap:///uid=website,ou=services,dc=cut,dc=gr,dc=jp";)
+LDIF
+fi
+# link <会員 ID> <X のユーザー名> <GitHub のユーザー名>: 連携したアカウントがなければ追加する
+link() {
+    ! grep -q '^cutExternalAccount:' <<<"$(search -b "uid=$1,$PEOPLE" -s base cutExternalAccount)" || return 0
+    modify <<LDIF
+dn: uid=$1,$PEOPLE
+changetype: modify
+add: objectClass
+objectClass: cutExternalAccountHolder
+-
+add: cutExternalAccount
+cutExternalAccount: twitter:$1 {"displayName":"$2"}
+cutExternalAccount: github:$1 {"displayName":"$3"}
+LDIF
+}
+link 1 cut_dev_sample1 cut-dev-sample-1
+link 3 cut_dev_sample3 cut-dev-sample-3
+
 # サイトの principal の keytab。鍵を作り直すと前の keytab は使えなくなるので、ないときだけ作る
 if [ ! -s "$state/http.keytab" ]; then
     kadmin() { dc exec -T kadmin kadmin.local -r CUT.GR.JP "$@" >/dev/null 2>&1; }
@@ -168,8 +215,9 @@ CONF
 cat <<MESSAGE
 起動しました。
   .env の LDAP_PASSWORD: $(sed -n 's/^LDAP_WEBSITE_PASSWORD=//p' "$state/.env")
-  会員 ID: 1〜10 (学籍番号 T999901〜T999910)、パスワード: $password
+  会員 ID: 1〜14 (学籍番号 T999901〜T999914)、パスワード: $password
     役員: 1 会長・4 副会長・5 法務・6 開発局長・9 運営監査・10 総務局長
     公式サイト運用班: 8
     システム開発課: 2 課長・7 副課長・3 所属会員 (役員でも運用班でもない)
+    所属・役職なし: 11 活動会員・12 休眠会員・13 制限会員・14 退会 (ログインできない)
 MESSAGE

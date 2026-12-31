@@ -107,6 +107,30 @@ cut-auth を親ディレクトリに置き、Dev Container を起動した状態
 
 表示された `LDAP_PASSWORD` を `.env` に書く。どの会員も、最初のログインで `users` に登録される。会員ごとの役職と所属は、スクリプトの出力に表示される。
 
+### サンプルデータ
+
+`pnpm drz:push` でテーブルを作った後、Dev Container の中で実行する。
+
+```sh
+pnpm drz:seed
+```
+
+記事 (公開・下書き・公開予約・非公開・レビューの各段階)、限定共有リンク、評価とコメント、画像、活動実績、Q&A、お問い合わせを投入する。実行するたびにサンプルデータだけを作り直すので、レビューを承認して状態が進んでも元に戻せる (対象は `.devcontainer/seed.sql` の先頭を参照)。
+
+レビューを試すには、`.env` の `LDAP_SITE_DEPARTMENT` が必要 (`.env.devcontainer.sample` を参照)。`kinit <会員 ID>` で会員を切り替える。
+
+| 記事 (スラッグ) | 承認できる会員 ID |
+| --- | --- |
+| `sample-review-division`・`sample-update-review` | 2 |
+| `sample-review-deputy` | 7 |
+| `sample-review-executive` | 1・4・5・6・10 |
+| `sample-review-site` | 8 |
+| `sample-review-site-fallback` | 10 |
+| `sample-review-governance` | 1・9 |
+| `sample-review-governance-site` | 8 |
+
+ほかに、承認済み (`sample-approved`)・公開予約 (`sample-scheduled`)・差し戻し (`sample-rejected`)・取り下げ (`sample-withdrawn`)・変更により無効 (`sample-invalidated`) の記事がある。執筆者はおもに会員 3。
+
 ホストのブラウザからログインするには、開発用の KDC のチケットを使う。Chrome の例:
 
 ```sh
