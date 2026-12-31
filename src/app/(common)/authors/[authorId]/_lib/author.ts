@@ -25,6 +25,8 @@ export type Author = SocialUsernames & {
   name: string;
   /** 自己紹介（Markdown形式。設定していない場合は `null`） */
   bio: string | null;
+  /** 自己紹介の最終更新日時（記録がない場合は `null`） */
+  bioUpdatedAt: Date | null;
   /** 公開されている記事（新しい順） */
   posts: PostCardItem[];
 };
@@ -64,6 +66,7 @@ export const findAuthor = cache(async (authorIdParameter: string): Promise<Autho
       name: usersTable.name,
       displayName: usersTable.displayName,
       bio: usersTable.bio,
+      bioUpdatedAt: usersTable.bioUpdatedAt,
       twitterUsername: usersTable.twitterUsername,
       githubUsername: usersTable.githubUsername,
     })
@@ -77,6 +80,7 @@ export const findAuthor = cache(async (authorIdParameter: string): Promise<Autho
     id: authorId,
     name: user.displayName || user.name,
     bio: user.bio,
+    bioUpdatedAt: user.bioUpdatedAt,
     twitterUsername: user.twitterUsername,
     githubUsername: user.githubUsername,
     posts,

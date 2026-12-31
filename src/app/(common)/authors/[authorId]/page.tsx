@@ -10,6 +10,7 @@ import PostCard from '@/components/elements/post-card';
 import SectionHeading from '@/components/elements/section-heading';
 import { bioMarkdownIt, toBioText } from '@/lib/markdown-it';
 import { getAuthorPath } from '@/utils/author';
+import { formatDate } from '@/utils/date';
 import { toBreadcrumbList, toProfilePage, SITE_TITLE } from '@/utils/json-ld';
 import { getSiteUrl } from '@/utils/site-url';
 import { toSocialLinks } from '@/utils/social-account';
@@ -78,11 +79,18 @@ export default async function AuthorPage({ params }: PageProperties): Promise<JS
       <SectionHeading icon={UserRound} level="h1">{author.name}</SectionHeading>
 
       {author.bio && (
-        <div
-          className="markdown-body max-w-3xl text-gray-300"
-          // HTML を使用できない設定で変換するため、無害化は不要
-          dangerouslySetInnerHTML={{ __html: bioMarkdownIt.render(author.bio) }}
-        />
+        <div className="max-w-3xl space-y-2">
+          <div
+            className="markdown-body text-gray-300"
+            // HTML を使用できない設定で変換するため、無害化は不要
+            dangerouslySetInnerHTML={{ __html: bioMarkdownIt.render(author.bio) }}
+          />
+          {author.bioUpdatedAt && (
+            <p className="text-sm text-gray-500">
+              最終更新日: <time dateTime={author.bioUpdatedAt.toISOString()}>{formatDate(author.bioUpdatedAt)}</time>
+            </p>
+          )}
+        </div>
       )}
 
       {socialLinks.length > 0 && (

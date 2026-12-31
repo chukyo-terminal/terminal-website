@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
 
-import { and, asc, eq, inArray, isNotNull, ne, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 
 import MemberProfileManager from './_components/member-profile-manager';
 import ProfileForm from './_components/profile-form';
@@ -47,6 +47,24 @@ async function selectMemberProfiles(excludeId: number): Promise<MemberProfile[]>
 
 
 /**
+ * プロフィールの入力内容を、保存する値に変換する。自己紹介の最終更新日時は、自己紹介が変わる場合だけ更新する。
+ *
+ * @param values - 検証済みの入力内容
+ * @returns `users` テーブルに保存する値
+ */
+function toProfileUpdate({ displayName, bio }: ProfileFormValues) {
+  const newBio = bio || null;
+  return {
+    displayName: displayName || null,
+    bio: newBio,
+    // 右辺の列は更新前の値を参照する
+    bioUpdatedAt: sql`CASE WHEN ${usersTable.bio} IS DISTINCT FROM ${newBio}
+      THEN now() ELSE ${usersTable.bioUpdatedAt} END`,
+  };
+}
+
+
+/**
  * ログインしているユーザーの、著者のプロフィールの編集ページを生成する。管理者には、ほかの会員のプロフィールも表示する。
  *
  * @returns 生成したページ
@@ -81,7 +99,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
     try {
       await db
         .update(usersTable)
-        .set({ displayName: parsed.data.displayName || null, bio: parsed.data.bio || null })
+        .set(toProfileUpdate(parsed.data))
         .where(eq(usersTable.id, userId));
       return { ok: true };
     } catch (e) {
@@ -106,7 +124,7 @@ export default async function ProfilePage(): Promise<JSX.Element> {
     try {
       const updated = await db
         .update(usersTable)
-        .set({ displayName: parsed.data.displayName || null, bio: parsed.data.bio || null })
+        .set(toProfileUpdate(parsed.data))
         .where(eq(usersTable.id, userId))
         .returning({ id: usersTable.id });
       return updated.length > 0 ? { ok: true } : { ok: false, error: '会員が見つかりませんでした。' };

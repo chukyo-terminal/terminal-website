@@ -45,6 +45,8 @@ export const usersTable = pgTable(
     displayName: text('display_name'),
     /** 自己紹介（Markdown形式。著者のプロフィールページに表示する。設定していない場合は `null`） */
     bio: text(),
+    /** 自己紹介の最終更新日時（一度も変更していない場合は `null`） */
+    bioUpdatedAt: timestamp('bio_updated_at', { mode: 'date', precision: 3, withTimezone: true }),
     /** メールアドレス */
     email: varchar({ length: 254 }),
     /** 在籍状況（LDAP の `cutMembershipStatus`。同期する前や、LDAP に会員がいない場合は `null`） */
