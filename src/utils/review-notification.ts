@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2027 KATO Hayate <dev@hayatek.jp>
 
 import { logger } from '@/lib/logger';
-import { postDiscordWebhook } from '@/utils/discord';
+import { DISCORD_TITLE_MAX_LENGTH, postDiscordWebhook } from '@/utils/discord';
 import { REVIEW_STAGE_LABELS } from '@/utils/review';
 import { getSiteUrl } from '@/utils/site-url';
 
@@ -13,12 +13,6 @@ import type { ReviewStage } from '@/utils/review';
  * 埋め込みの色。
  */
 const REVIEW_REQUEST_COLOR = 0xF5_9E_0B;
-
-
-/**
- * Discord の埋め込みのタイトルの最大文字数。
- */
-const DISCORD_TITLE_MAX_LENGTH = 256;
 
 
 /**

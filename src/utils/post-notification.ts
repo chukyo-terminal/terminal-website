@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2027 KATO Hayate <dev@hayatek.jp>
 
 import { logger } from '@/lib/logger';
-import { postDiscordWebhook } from '@/utils/discord';
+import { DISCORD_DESCRIPTION_MAX_LENGTH, DISCORD_TITLE_MAX_LENGTH, postDiscordWebhook } from '@/utils/discord';
 import { getSiteUrl } from '@/utils/site-url';
 
 
@@ -9,18 +9,6 @@ import { getSiteUrl } from '@/utils/site-url';
  * 埋め込みの色。
  */
 const POST_PUBLICATION_COLOR = 0x10_B9_81;
-
-
-/**
- * Discord の埋め込みのタイトルの最大文字数。
- */
-const DISCORD_TITLE_MAX_LENGTH = 256;
-
-
-/**
- * Discord の埋め込みの説明の最大文字数。
- */
-const DISCORD_DESCRIPTION_MAX_LENGTH = 4096;
 
 
 /**
