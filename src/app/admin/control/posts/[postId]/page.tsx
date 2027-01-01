@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 import { and, asc, count, eq } from 'drizzle-orm';
 
@@ -18,6 +18,7 @@ import { getReviewOptions } from '@/lib/review-routing';
 import { selectManagedImages } from '@/utils/image-queries';
 import { saveUploadedImage } from '@/utils/image-upload';
 import { selectCommentCounts } from '@/utils/post-feedback-queries';
+import { notifyPostPublication } from '@/utils/post-notification';
 import {
   ReviewRequiredError, getFirstPublishedAt, isVersionApproved, lockPost, publishPostVersion, selectLatestPostContent,
 } from '@/utils/post-publish';
@@ -34,6 +35,7 @@ import { getPostStatus } from '../_lib/post-status';
 import type { JSX } from 'react';
 import type { PostFormValues, PublishResult, SaveResult } from './_lib/post-form';
 import type { ImageInfo, ManagedImage } from '@/utils/images';
+import type { PublishedPost } from '@/utils/post-notification';
 import type { ShareLink, ShareLinkDuration } from '@/utils/post-share';
 import type { PostVersion } from '@/utils/post-versions';
 import type { ReviewOptions, ReviewSubmission } from '@/utils/review';
@@ -243,7 +245,8 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
       return permission;
     }
     try {
-      return await db.transaction(async (tx): Promise<PublishResult> => {
+      let announcement: PublishedPost | null = null;
+      const result = await db.transaction(async (tx): Promise<PublishResult> => {
         const currentPost = await lockPost(tx, postId);
         const latest = await selectLatestPostContent(tx, postId);
         if (!currentPost || !latest) {
@@ -254,16 +257,22 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         }
 
         // 公開予約がある場合も、今すぐ公開することで予約は解除される
-        const { year, isFirstPublication } = await publishPostVersion(tx, postId, latest.identifier, new Date());
+        const publication = await publishPostVersion(tx, postId, latest.identifier, new Date());
+        announcement = publication.announcement;
         return {
           ok: true,
-          year,
+          year: publication.year,
           slug: currentPost.slug,
           title: latest.title,
           description: latest.description,
-          isFirstPublication,
+          isFirstPublication: publication.isFirstPublication,
         };
       });
+      // 公開が確定してから通知する
+      if (announcement) {
+        await notifyPostPublication(announcement);
+      }
+      return result;
     } catch (e) {
       if (!(e instanceof PostActionError || e instanceof ReviewRequiredError)) {
         logger.error({ err: e }, 'Failed to publish post');

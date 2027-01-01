@@ -1,10 +1,11 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 import { and, asc, eq, isNull, lte } from 'drizzle-orm';
 
 import { postContentsTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
 import { logger } from '@/lib/logger';
+import { notifyPostPublication } from '@/utils/post-notification';
 import {
   isVersionApproved, lockPost, publishPostVersion, selectLatestPostContent,
 } from '@/utils/post-publish';
@@ -78,13 +79,13 @@ export async function publishDueScheduledPosts(now: Date = new Date()): Promise<
   let publishedCount = 0;
   for (const { postId, identifier } of dueVersions) {
     try {
-      const isPublished = await db.transaction(async (tx) => {
+      const publication = await db.transaction(async (tx) => {
         await lockPost(tx, postId);
         const latest = await selectLatestPostContent(tx, postId);
         // ロックを待つ間に、公開・予約の変更・予約の取り消しが行われた場合は何もしない
         if (latest?.identifier !== identifier || latest.publishedAt || !latest.scheduledPublishAt
           || latest.scheduledPublishAt > now) {
-          return false;
+          return null;
         }
         if (!(await isVersionApproved(tx, postId, identifier))) {
           // 承認されていない内容は公開せず、確認のたびに失敗しないよう予約を取り消す
@@ -93,13 +94,16 @@ export async function publishDueScheduledPosts(now: Date = new Date()): Promise<
             .set({ scheduledPublishAt: null })
             .where(and(eq(postContentsTable.postId, postId), eq(postContentsTable.identifier, identifier)));
           logger.warn(`Canceled the scheduled publication of post ${postId} because it is not approved.`);
-          return false;
+          return null;
         }
-        await publishPostVersion(tx, postId, identifier, latest.scheduledPublishAt);
-        return true;
+        return await publishPostVersion(tx, postId, identifier, latest.scheduledPublishAt);
       });
-      if (isPublished) {
+      if (publication) {
         publishedCount++;
+        // 公開が確定してから通知する
+        if (publication.announcement) {
+          await notifyPostPublication(publication.announcement);
+        }
       }
     } catch (e) {
       logger.error({ err: e }, `Failed to publish the scheduled version of post ${postId}`);

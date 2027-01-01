@@ -1,11 +1,12 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 import { and, asc, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 
-import { postContentsTable, postReviewRequestsTable, postsTable } from '@/db/schema';
+import { postContentsTable, postReviewRequestsTable, postsTable, usersTable } from '@/db/schema';
 import { getFiscalYear } from '@/utils/date';
 
 import type { db } from '@/lib/drizzle';
+import type { PublishedPost } from '@/utils/post-notification';
 
 
 /**
@@ -115,12 +116,13 @@ export async function isVersionApproved(
  * 記事を公開する処理は、承認されていない内容が公開されないよう、必ずこの関数を通すこと。
  * 記事の URL の年度は初回の公開日時で決まるため、公開年度は初回の公開時に確定させ、更新の公開では変更しない。
  * 呼び出す前に、`lockPost` で投稿をロックすること。
+ * 公開が確定した後に、`announcement` を `notifyPostPublication` で通知すること。
  *
  * @param tx - トランザクション
  * @param postId - 投稿ID
  * @param identifier - 版の識別子
  * @param publishedAt - 公開日時（公開予約の時刻に公開する場合は、その時刻）
- * @returns 記事の公開年度と、初回の公開かどうか
+ * @returns 記事の公開年度、初回の公開かどうか、公開を通知する記事（更新の公開や、非公開に設定した記事の場合は `null`）
  * @throws 版が承認されていない場合（`ReviewRequiredError`）
  */
 export async function publishPostVersion(
@@ -128,30 +130,52 @@ export async function publishPostVersion(
   postId: number,
   identifier: number,
   publishedAt: Date,
-): Promise<{ year: number; isFirstPublication: boolean }> {
+): Promise<{ year: number; isFirstPublication: boolean; announcement: PublishedPost | null }> {
   if (!(await isVersionApproved(tx, postId, identifier))) {
     throw new ReviewRequiredError();
   }
   const firstPublishedAt = await getFirstPublishedAt(tx, postId);
-  const post = await tx
-    .select({ year: postsTable.year })
+  const isFirstPublication = firstPublishedAt === null;
+  const [post] = await tx
+    .select({
+      year: postsTable.year,
+      slug: postsTable.slug,
+      isPrivate: postsTable.isPrivate,
+      isVersionPrivate: postContentsTable.isPrivate,
+      title: postContentsTable.title,
+      description: postContentsTable.description,
+      authorName: usersTable.name,
+      authorDisplayName: usersTable.displayName,
+    })
     .from(postsTable)
-    .where(eq(postsTable.id, postId))
-    .limit(1)
-    .then((rows) => rows.at(0));
+    .innerJoin(usersTable, eq(postsTable.authorId, usersTable.id))
+    .innerJoin(postContentsTable, eq(postsTable.id, postContentsTable.postId))
+    .where(and(eq(postsTable.id, postId), eq(postContentsTable.identifier, identifier)));
 
   await tx
     .update(postContentsTable)
     .set({ publishedAt, scheduledPublishAt: null })
     .where(and(eq(postContentsTable.postId, postId), eq(postContentsTable.identifier, identifier)));
 
-  if (post?.year === null) {
-    const year = getFiscalYear(firstPublishedAt ?? publishedAt);
+  const year = post.year ?? getFiscalYear(firstPublishedAt ?? publishedAt);
+  if (post.year === null) {
     await tx
       .update(postsTable)
       .set({ year })
       .where(and(eq(postsTable.id, postId), isNull(postsTable.year)));
-    return { year, isFirstPublication: firstPublishedAt === null };
   }
-  return { year: post?.year ?? getFiscalYear(publishedAt), isFirstPublication: firstPublishedAt === null };
+  return {
+    year,
+    isFirstPublication,
+    announcement: isFirstPublication && !post.isPrivate && !post.isVersionPrivate
+      ? {
+        title: post.title,
+        description: post.description,
+        slug: post.slug,
+        year,
+        authorName: post.authorDisplayName || post.authorName,
+        publishedAt,
+      }
+      : null,
+  };
 }
