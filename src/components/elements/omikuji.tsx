@@ -51,7 +51,7 @@ function saveNumber(storageKey: string, number: number): void {
 
 
 /**
- * 結果を投稿する X（旧Twitter）の投稿画面の URL を返す。
+ * 結果を投稿する Twitter の投稿画面の URL を返す。
  */
 function getShareUrl(number: number): string {
   // 番号を付けた URL では、結果の画像がカードに表示される

@@ -18,7 +18,7 @@ import { getReviewOptions } from '@/lib/review-routing';
 import { selectManagedImages } from '@/utils/image-queries';
 import { saveUploadedImage } from '@/utils/image-upload';
 import { selectCommentCounts } from '@/utils/post-feedback-queries';
-import { notifyPostPublication } from '@/utils/post-notification';
+import { announcePostPublication } from '@/utils/post-announcement';
 import {
   ReviewRequiredError, getFirstPublishedAt, isVersionApproved, lockPost, publishPostVersion, selectLatestPostContent,
 } from '@/utils/post-publish';
@@ -28,6 +28,7 @@ import {
 import { isShareLinkDuration } from '@/utils/post-share';
 import { selectActiveShareLink } from '@/utils/post-share-queries';
 import { selectPostVersions } from '@/utils/post-version-queries';
+import { getTwitterConnection } from '@/utils/twitter-connection';
 import { getFiscalYear } from '@/utils/date';
 
 import { getPostStatus } from '../_lib/post-status';
@@ -132,7 +133,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     );
   }
 
-  const [availableTags, commentCounts, shareLink, reviewOptions] = await Promise.all([
+  const [availableTags, commentCounts, shareLink, reviewOptions, twitterConnection] = await Promise.all([
     db
       .select({ name: tagsTable.name, slug: tagsTable.slug, postCount: count(postTagsTable.postId) })
       .from(tagsTable)
@@ -142,6 +143,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
     isAdmin ? selectCommentCounts(postId).then((result) => result.at(0)) : undefined,
     isAdmin && !latestContent.publishedAt ? selectActiveShareLink(postId, latestContent.identifier) : null,
     loadReviewOptions(post.authorMemberId),
+    getTwitterConnection(),
   ]);
 
   async function handleSave(values: PostFormValues): Promise<SaveResult> {
@@ -266,13 +268,13 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
           title: latest.title,
           description: latest.description,
           isFirstPublication: publication.isFirstPublication,
+          tweetResult: 'skipped',
         };
       });
-      // 公開が確定してから通知する
-      if (announcement) {
-        await notifyPostPublication(announcement);
-      }
-      return result;
+      // 公開が確定してから告知する
+      return result.ok && announcement
+        ? { ...result, tweetResult: await announcePostPublication(announcement) }
+        : result;
     } catch (e) {
       if (!(e instanceof PostActionError || e instanceof ReviewRequiredError)) {
         logger.error({ err: e }, 'Failed to publish post');
@@ -557,6 +559,7 @@ export default async function PostEditPage({ params }: { params: Promise<{ postI
         initialValues={initialValues}
         author={author}
         authorTwitterUsername={post.authorTwitterUsername}
+        isTwitterConnected={twitterConnection !== null}
         isAdmin={isAdmin}
         status={status}
         publishedYear={firstPublishedAt ? getFiscalYear(firstPublishedAt) : null}

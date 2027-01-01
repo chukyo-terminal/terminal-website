@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 import { and, asc, desc, eq, isNull, isNotNull, sql, ne } from 'drizzle-orm';
 import {
@@ -53,7 +53,7 @@ export const usersTable = pgTable(
     email: varchar({ length: 254 }),
     /** 在籍状況（LDAP の `cutMembershipStatus`。同期する前や、LDAP に会員がいない場合は `null`） */
     membershipStatus: text('membership_status'),
-    /** X（旧Twitter）のユーザー名（CluVela で連携していない場合は `null`） */
+    /** Twitter のユーザー名（CluVela で連携していない場合は `null`） */
     twitterUsername: text('twitter_username'),
     /** GitHub のユーザー名（CluVela で連携していない場合は `null`） */
     githubUsername: text('github_username'),
@@ -639,6 +639,39 @@ export const mailboxSyncStatesTable = pgTable(
     updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
       .notNull().defaultNow().$onUpdateFn(() => new Date()),
   },
+);
+
+
+/**
+ * Twitter連携テーブル
+ *
+ * 記事の公開を告知するアカウントのトークンを保存する。連携できるアカウントは1つだけで、連携していない場合は行がない。
+ * 更新用のトークンは使うたびに変わるため、環境変数ではなくデータベースに保存する。
+ */
+export const twitterConnectionTable = pgTable(
+  'twitter_connection',
+  {
+    /** 行を1つに限るためのID（常に `1`） */
+    id: integer().primaryKey().default(1),
+    /** Twitter のユーザーID */
+    userId: text('user_id').notNull(),
+    /** Twitter のユーザー名（`@` を除く） */
+    username: text().notNull(),
+    /** アクセストークン */
+    accessToken: text('access_token').notNull(),
+    /** アクセストークンを更新するためのトークン */
+    refreshToken: text('refresh_token').notNull(),
+    /** アクセストークンの有効期限 */
+    expiresAt: timestamp('expires_at', { mode: 'date', precision: 3, withTimezone: true }).notNull(),
+    /** 連携した日時 */
+    createdAt: timestamp('created_at', { mode: 'date', precision: 3, withTimezone: true }).notNull().defaultNow(),
+    /** 更新日時 */
+    updatedAt: timestamp('updated_at', { mode: 'date', precision: 3, withTimezone: true })
+      .notNull().defaultNow().$onUpdateFn(() => new Date()),
+  },
+  (table) => [
+    check('single_connection', sql`${table.id} = 1`),
+  ],
 );
 
 

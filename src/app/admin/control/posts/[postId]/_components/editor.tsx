@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 'use client';
 
@@ -20,6 +20,7 @@ import { ACTION_BUTTON_CLASS_NAME, INPUT_CLASS_NAME } from '@/styles/class-names
 import { formatDateTime } from '@/utils/date';
 import { MAX_IMAGE_FILES_PER_UPLOAD, toImageMarkdown, uploadImageFiles, validateImageFile } from '@/utils/images';
 import { isActiveReviewStatus } from '@/utils/review';
+import { composePostTweet } from '@/utils/tweet-text';
 import { useMediaQuery } from '@/utils/use-media-query';
 
 import HistoryDialog from './history-dialog';
@@ -215,10 +216,10 @@ const MIN_SCHEDULE_DELAY_MS = 60 * 1000;
 
 
 /**
- * 記事の公開を告知する X（旧Twitter）の投稿画面を開く。
+ * 記事の公開を告知する Twitter の投稿画面を開く。
  *
  * @param result - 公開処理の結果
- * @param twitterUsername - 著者の X のユーザー名（連携していない場合は `null`）
+ * @param twitterUsername - 著者の Twitter のユーザー名（連携していない場合は `null`）
  */
 function openShareWindow(result: Extract<PublishResult, { ok: true }>, twitterUsername: string | null): void {
   // &url=だと余計なスペースが入るため、本文に URL を含める
@@ -226,13 +227,12 @@ function openShareWindow(result: Extract<PublishResult, { ok: true }>, twitterUs
     `/posts/${result.year}/${result.slug}`,
     process.env.NEXT_PUBLIC_APP_URL ?? globalThis.location.origin,
   ).href;
-  const text = [
-    '【記事公開】',
-    `「${result.title}」`,
-    result.description,
-    twitterUsername ? `by @${twitterUsername}` : 'by @chukyo_terminal ※投稿者のユーザー名に置き換えもしくは削除',
+  const text = composePostTweet({
+    title: result.title,
+    description: result.description,
+    byline: twitterUsername ? `by @${twitterUsername}` : '',
     url,
-  ].filter(Boolean).join('\n');
+  });
   globalThis.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
 }
 
@@ -243,8 +243,10 @@ type EditorProperties = {
   initialValues: PostFormValues;
   /** 著者の表示名 */
   author: string;
-  /** 著者の X（旧Twitter）のユーザー名（連携していない場合は `null`） */
+  /** 著者の Twitter のユーザー名（連携していない場合は `null`） */
   authorTwitterUsername: string | null;
+  /** 記事の公開を告知する Twitter のアカウントを連携しているかどうか */
+  isTwitterConnected: boolean;
   /** 管理者向けの操作（限定共有・コメント管理など）を表示するかどうか */
   isAdmin: boolean;
   status: PostStatus;
@@ -306,6 +308,7 @@ export default function Editor({
   initialValues,
   author,
   authorTwitterUsername,
+  isTwitterConnected,
   isAdmin,
   status,
   publishedYear,
@@ -363,6 +366,8 @@ export default function Editor({
   const hasActiveReview = review !== null && isActiveReviewStatus(review.status);
   // 承認されるのは保存済みの内容なので、未保存の変更があるうちは公開できない
   const canPublish = !isDirty && review?.status === 'approved';
+  // 初めて公開するときは、非公開に設定した記事を除き、連携しているアカウントで自動的に投稿される
+  const isTweetedAutomatically = isTwitterConnected && status === 'draft' && !values.isPrivate;
   // スラッグ・非公開設定・タグは保存した時点で公開ページに反映されるため、公開済みの記事では管理者だけが変更できる
   const canEditSettings = isAdmin || status === 'draft';
   const isUploadingImage = uploadingImageCount > 0;
@@ -603,8 +608,10 @@ export default function Editor({
         setToast({ type: 'error', message: result.error });
         return;
       }
-      setToast({ type: 'success', message: result.isFirstPublication ? '記事を公開しました。' : '更新内容を公開しました。' });
-      if (shouldShare) {
+      setToast(result.tweetResult === 'failed'
+        ? { type: 'error', message: '記事を公開しましたが、Twitter に投稿できませんでした。' }
+        : { type: 'success', message: result.isFirstPublication ? '記事を公開しました。' : '更新内容を公開しました。' });
+      if (shouldShare && result.tweetResult === 'skipped') {
         openShareWindow(result, authorTwitterUsername);
       }
       router.refresh();
@@ -1299,15 +1306,19 @@ export default function Editor({
               <p className="text-red-300">「非公開にする」が有効なため、公開してもサイトには表示されません。</p>
             )}
             <p className="break-all text-gray-400">URL: /posts/{urlYear}/{values.slug}</p>
-            <label className="flex cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={shouldShare}
-                onChange={(event) => setShouldShare(event.target.checked)}
-                className="h-4 w-4 accent-emerald-500"
-              />
-              公開後に X（旧Twitter）の投稿画面を開く
-            </label>
+            {isTweetedAutomatically ? (
+              <p>公開後に Twitter へ自動で投稿されます。</p>
+            ) : (
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={shouldShare}
+                  onChange={(event) => setShouldShare(event.target.checked)}
+                  className="h-4 w-4 accent-emerald-500"
+                />
+                公開後に Twitter の投稿画面を開く
+              </label>
+            )}
           </div>
         </FormModal>
       )}

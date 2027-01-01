@@ -1,8 +1,10 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 import { z } from 'zod';
 
 import { isNotEmptyString } from '@/utils/string';
+
+import type { TweetResult } from '@/utils/post-tweet';
 
 
 /**
@@ -147,6 +149,8 @@ export type PublishResult =
     description: string | null;
     /** 初回の公開かどうか */
     isFirstPublication: boolean;
+    /** Twitter への自動投稿の結果 */
+    tweetResult: TweetResult;
   }
   | { ok: false; error: string };
 

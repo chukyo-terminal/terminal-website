@@ -22,6 +22,8 @@ export type PublishedPost = {
   year: number;
   /** 公開ページに表示する執筆者の名前 */
   authorName: string;
+  /** 執筆者の Twitter のユーザー名（連携していない場合は `null`） */
+  authorTwitterUsername: string | null;
   publishedAt: Date;
 };
 

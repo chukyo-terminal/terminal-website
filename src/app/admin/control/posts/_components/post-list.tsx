@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 'use client';
 
@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import {
-  CalendarDays, ExternalLink, FilePlus2, Images, MessageSquare, Plus, Tags, UserRound,
+  CalendarDays, ExternalLink, FilePlus2, Images, MessageSquare, Plus, Share2, Tags, UserRound,
 } from 'lucide-react';
 
 import { EmptyState, NoResults } from '@/components/elements/empty-state';
@@ -42,6 +42,12 @@ const TAG_MANAGEMENT_PATH = '/admin/control/posts/tags';
  * 画像管理ページのパス。
  */
 const IMAGE_MANAGEMENT_PATH = '/admin/control/posts/images';
+
+
+/**
+ * Twitter連携ページのパス。
+ */
+const TWITTER_PATH = '/admin/control/twitter';
 
 
 /**
@@ -249,6 +255,12 @@ export default function PostList({ posts, isAdmin, initialFilters, now }: PostLi
             <Images className="h-4 w-4" aria-hidden />
             画像管理
           </Link>
+          {isAdmin && (
+            <Link href={TWITTER_PATH} className={SECONDARY_BUTTON_CLASS_NAME}>
+              <Share2 className="h-4 w-4" aria-hidden />
+              Twitter連携
+            </Link>
+          )}
           <Link
             href={NEW_POST_PATH}
             className={PRIMARY_BUTTON_CLASS_NAME}

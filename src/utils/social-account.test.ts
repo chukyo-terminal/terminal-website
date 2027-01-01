@@ -53,7 +53,7 @@ describe('toSocialLinks', () => {
   it('連携しているサービスのリンクだけを返す', () => {
     expect(toSocialLinks({ twitterUsername: null, githubUsername: null })).toEqual([]);
     expect(toSocialLinks({ twitterUsername: 'chukyo_terminal', githubUsername: 'octo-cat' })).toEqual([
-      { service: 'twitter', label: 'X (@chukyo_terminal)', url: 'https://x.com/chukyo_terminal' },
+      { service: 'twitter', label: 'Twitter (@chukyo_terminal)', url: 'https://x.com/chukyo_terminal' },
       { service: 'github', label: 'GitHub (octo-cat)', url: 'https://github.com/octo-cat' },
     ]);
   });

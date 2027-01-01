@@ -5,7 +5,7 @@ import { and, asc, eq, isNull, lte } from 'drizzle-orm';
 import { postContentsTable } from '@/db/schema';
 import { db } from '@/lib/drizzle';
 import { logger } from '@/lib/logger';
-import { notifyPostPublication } from '@/utils/post-notification';
+import { announcePostPublication } from '@/utils/post-announcement';
 import {
   isVersionApproved, lockPost, publishPostVersion, selectLatestPostContent,
 } from '@/utils/post-publish';
@@ -100,9 +100,9 @@ export async function publishDueScheduledPosts(now: Date = new Date()): Promise<
       });
       if (publication) {
         publishedCount++;
-        // 公開が確定してから通知する
+        // 公開が確定してから告知する
         if (publication.announcement) {
-          await notifyPostPublication(publication.announcement);
+          await announcePostPublication(publication.announcement);
         }
       }
     } catch (e) {

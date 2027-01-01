@@ -1,5 +1,5 @@
 #!/bin/bash
-# SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+# SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 # 管理画面のログインに使う、開発用の cut-auth (LDAP と KDC) を起動する。Dev Container の外 (Docker を使えるホスト) で実行する。
 #   .devcontainer/cut-auth.sh        起動し、開発用の会員・組織と keytab を用意する (何度実行してもよい)
 #   .devcontainer/cut-auth.sh down   データごと削除する
@@ -171,7 +171,7 @@ add: aci
 aci: (targetattr="cutExternalAccount")(version 3.0; acl "$acl_name"; allow (read,search,compare) userdn="ldap:///uid=website,ou=services,dc=cut,dc=gr,dc=jp";)
 LDIF
 fi
-# link <会員 ID> <X のユーザー名> <GitHub のユーザー名>: 連携したアカウントがなければ追加する
+# link <会員 ID> <Twitter のユーザー名> <GitHub のユーザー名>: 連携したアカウントがなければ追加する
 link() {
     ! grep -q '^cutExternalAccount:' <<<"$(search -b "uid=$1,$PEOPLE" -s base cutExternalAccount)" || return 0
     modify <<LDIF

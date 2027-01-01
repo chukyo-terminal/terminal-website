@@ -10,7 +10,7 @@ export type SocialService = 'twitter' | 'github';
  * 会員が CluVela で連携したアカウントのユーザー名（連携していない場合は `null`）。
  */
 export type SocialUsernames = {
-  /** X（旧Twitter）のユーザー名（`@` を除く） */
+  /** Twitter のユーザー名（`@` を除く） */
   twitterUsername: string | null;
   /** GitHub のユーザー名 */
   githubUsername: string | null;
@@ -30,7 +30,7 @@ const USERNAME_PATTERNS: Record<SocialService, RegExp> = {
 /**
  * LDAP の `cutExternalAccount` の値から、サービスのユーザー名を取り出す。
  *
- * 値は CluVela が書き込む `<プロバイダーのID>:<外部ID> <JSON>` の形式で、X と GitHub では JSON の `displayName` がユーザー名になる。
+ * 値は CluVela が書き込む `<プロバイダーのID>:<外部ID> <JSON>` の形式で、Twitter と GitHub では JSON の `displayName` がユーザー名になる。
  *
  * @param values - 属性の値
  * @param service - サービス
@@ -92,7 +92,7 @@ export type SocialLink = {
 export function toSocialLinks({ twitterUsername, githubUsername }: SocialUsernames): SocialLink[] {
   const links: SocialLink[] = [];
   if (twitterUsername) {
-    links.push({ service: 'twitter', label: `X (@${twitterUsername})`, url: `https://x.com/${twitterUsername}` });
+    links.push({ service: 'twitter', label: `Twitter (@${twitterUsername})`, url: `https://x.com/${twitterUsername}` });
   }
   if (githubUsername) {
     links.push({ service: 'github', label: `GitHub (${githubUsername})`, url: `https://github.com/${githubUsername}` });
