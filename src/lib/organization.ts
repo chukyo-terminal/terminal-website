@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 import { fetchMembers, fetchOrganizationEntries, normalizeDn } from '@/lib/ldap';
 import { logger } from '@/lib/logger';
@@ -65,6 +65,8 @@ export type Organization = {
   boardRoleDns: ReadonlySet<string>;
   /** 在籍中の会員の氏名（会員IDごと） */
   memberNames: ReadonlyMap<string, string>;
+  /** 会員が連携した Discord のアカウントのユーザーID（会員IDごと。連携していない会員は含まない） */
+  discordUserIds: ReadonlyMap<string, string>;
 };
 
 
@@ -135,6 +137,9 @@ async function fetchOrganization(): Promise<Organization> {
       })),
     boardRoleDns,
     memberNames,
+    discordUserIds: new Map(members.flatMap(({ memberId, discordUserId }): [string, string][] => (
+      discordUserId !== null && memberNames.has(memberId) ? [[memberId, discordUserId]] : []
+    ))),
   };
 }
 

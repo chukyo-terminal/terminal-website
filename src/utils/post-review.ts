@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 
@@ -11,6 +11,7 @@ import { logger } from '@/lib/logger';
 import { loadOrganization } from '@/lib/organization';
 import { getRejecterIds, getReviewerIds, planReview } from '@/lib/review-routing';
 import { lockPost, selectLatestPostContent } from '@/utils/post-publish';
+import { notifyReviewRequest } from '@/utils/review-notification';
 import { MAX_REVIEW_COMMENT_LENGTH, REVIEW_STAGES } from '@/utils/review';
 
 import type { SQL } from 'drizzle-orm';
@@ -227,7 +228,7 @@ export async function invalidateReview(tx: Transaction, postId: number, identifi
 
 
 /**
- * 記事の最新の版のレビューを依頼する。
+ * 記事の最新の版のレビューを依頼し、最初の段階で承認できる人に Discord で通知する。
  *
  * @param postId - 投稿ID
  * @param account - 依頼するユーザー
@@ -236,7 +237,7 @@ export async function invalidateReview(tx: Transaction, postId: number, identifi
  */
 export async function requestReview(postId: number, account: Account, submission: ReviewSubmission): Promise<void> {
   const organization = await loadLatestOrganization();
-  await db.transaction(async (tx) => {
+  const request = await db.transaction(async (tx) => {
     const post = await lockPost(tx, postId);
     const latest = await selectLatestPostContent(tx, postId);
     if (!post || !latest) {
@@ -257,25 +258,39 @@ export async function requestReview(postId: number, account: Account, submission
       throw new PostReviewError('既にレビューを依頼しています。画面を再読み込みしてください。');
     }
     const [author] = await tx
-      .select({ memberId: usersTable.memberId })
+      .select({ memberId: usersTable.memberId, name: usersTable.name })
       .from(usersTable)
       .where(eq(usersTable.id, post.authorId));
     const plan = planReview(organization, author.memberId, submission);
     if (!plan.ok) {
       throw new PostReviewError(plan.error);
     }
-    await tx
+    const stage = REVIEW_STAGES[plan.route][0];
+    const divisionDn = plan.division?.dn ?? null;
+    const divisionName = plan.division?.name ?? null;
+    const [{ id }] = await tx
       .insert(postReviewRequestsTable)
       .values({
         postId,
         postIdentifier: latest.identifier,
         requestedBy: account.id,
         route: plan.route,
-        divisionDn: plan.division?.dn ?? null,
-        divisionName: plan.division?.name ?? null,
-        stage: REVIEW_STAGES[plan.route][0],
-      });
+        divisionDn,
+        divisionName,
+        stage,
+      })
+      .returning({ id: postReviewRequestsTable.id });
+    return {
+      id,
+      postTitle: latest.title,
+      authorName: author.name,
+      divisionName,
+      stage,
+      reviewerIds: getReviewerIds(organization, { stage, divisionDn, authorId: author.memberId, approverIds: [] }),
+    };
   });
+  // 依頼が確定してから通知する
+  await notifyReviewRequest(organization, request);
 }
 
 
@@ -300,7 +315,8 @@ export async function withdrawReview(postId: number): Promise<void> {
 /**
  * 依頼に対して、承認・差し戻し・コメントを行う。
  *
- * 承認すると次の段階に進み、最後の段階なら承認済みになる。コメントはログインしていれば誰でも残せ、承認には影響しない。
+ * 承認すると次の段階に進み、その段階で承認できる人に Discord で通知する。最後の段階なら承認済みになる。
+ * コメントはログインしていれば誰でも残せ、承認には影響しない。
  *
  * @param requestId - 依頼ID
  * @param account - 操作するユーザー
@@ -319,7 +335,7 @@ export async function submitReview(requestId: number, account: Account, input: R
   // コメントは承認に影響しないため、LDAP を読めなくても残せるようにする
   const organization = action === 'commented' ? null : await loadLatestOrganization();
 
-  await db.transaction(async (tx) => {
+  const nextRequest = await db.transaction(async (tx) => {
     const [target] = await tx
       .select({ postId: postReviewRequestsTable.postId })
       .from(postReviewRequestsTable)
@@ -366,8 +382,21 @@ export async function submitReview(requestId: number, account: Account, input: R
         .update(postReviewRequestsTable)
         .set(nextStage ? { stage: nextStage } : { status: 'approved' })
         .where(eq(postReviewRequestsTable.id, requestId));
+      if (organization && nextStage) {
+        const approverIds = [...request.approverIds, ...(account.memberId === null ? [] : [account.memberId])];
+        return {
+          ...request,
+          stage: nextStage,
+          reviewerIds: getReviewerIds(organization, { ...request, stage: nextStage, approverIds }),
+        };
+      }
     }
+    return null;
   });
+  // 承認が確定してから通知する
+  if (organization && nextRequest) {
+    await notifyReviewRequest(organization, nextRequest);
+  }
 }
 
 

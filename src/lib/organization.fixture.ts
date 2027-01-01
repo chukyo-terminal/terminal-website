@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 /**
  * テストで使う組織。在任者の会員IDは、どの役職の人かが分かるように、数字ではなく名前にしている。
@@ -106,5 +106,6 @@ export function createOrganization(overrides: {
     ],
     boardRoleDns: new Set([ROLES.devDirector, ROLES.prDirector]),
     memberNames: new Map(),
+    discordUserIds: new Map(),
   };
 }
