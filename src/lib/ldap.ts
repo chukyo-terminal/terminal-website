@@ -1,11 +1,11 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 import { readFile } from 'node:fs/promises';
 
 import { Client } from 'ldapts';
 
 import { normalizeCuId } from '@/utils/cu-id';
-import { findSocialUsername } from '@/utils/social-account';
+import { findDiscordUserId, findSocialUsername } from '@/utils/social-account';
 
 import type { Entry } from 'ldapts';
 import type { SocialUsernames } from '@/utils/social-account';
@@ -67,6 +67,8 @@ export type LdapMember = SocialUsernames & {
   email: string | null;
   /** 在籍状況（`cutMembershipStatus`。小文字） */
   membershipStatus: string | null;
+  /** 連携した Discord のアカウントのユーザーID（連携していない場合は `null`） */
+  discordUserId: string | null;
 };
 
 
@@ -186,6 +188,7 @@ function toMember(entry: Entry): LdapMember | null {
     email: getValues(entry, 'mail')
       .find((email) => email.length <= EMAIL_MAX_LENGTH && EMAIL_PATTERN.test(email)) ?? null,
     membershipStatus: getValues(entry, 'cutMembershipStatus').at(0)?.toLowerCase() ?? null,
+    discordUserId: findDiscordUserId(externalAccounts),
     twitterUsername: findSocialUsername(externalAccounts, 'twitter'),
     githubUsername: findSocialUsername(externalAccounts, 'github'),
   };

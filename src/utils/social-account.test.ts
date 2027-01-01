@@ -1,8 +1,8 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 import { describe, expect, it } from 'vitest';
 
-import { findSocialUsername, toSocialLinks } from './social-account';
+import { findDiscordUserId, findSocialUsername, toSocialLinks } from './social-account';
 
 
 describe('findSocialUsername', () => {
@@ -31,6 +31,20 @@ describe('findSocialUsername', () => {
   it('連携していなければ null を返す', () => {
     expect(findSocialUsername([], 'twitter')).toBeNull();
     expect(findSocialUsername(['twitter2:1 {"displayName":"name"}'], 'twitter')).toBeNull();
+  });
+});
+
+
+describe('findDiscordUserId', () => {
+  it('Discord のユーザーID を取り出す', () => {
+    expect(findDiscordUserId([
+      'github:1 {"displayName":"octo-cat"}', 'discord:80351110224678912 {"displayName":"Nelly","handle":"nelly"}',
+    ])).toBe('80351110224678912');
+  });
+
+  it('連携していない場合や、ID の形式が正しくない場合は null を返す', () => {
+    expect(findDiscordUserId([])).toBeNull();
+    expect(findDiscordUserId(['github:80351110224678912 {}', 'discord:everyone {}', 'discord:1> {}'])).toBeNull();
   });
 });
 

@@ -1,11 +1,11 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 /**
  * Discord Webhook APIのJSONパラメーターの型定義。
  *
  * @see https://docs.discord.com/developers/resources/webhook#execute-webhook
  */
-interface DiscordWebhookPayload {
+export interface DiscordWebhookPayload {
   content?: string;
   username?: string;
   avatar_url?: string;
@@ -30,7 +30,17 @@ interface DiscordWebhookPayload {
       inline?: boolean;
     }>;
   }>;
+  allowed_mentions?: {
+    parse?: Array<'roles' | 'users' | 'everyone'>;
+    users?: string[];
+  };
 }
+
+
+/**
+ * Discord の応答を待つ時間（ms）。
+ */
+const REQUEST_TIMEOUT = 10_000;
 
 
 /**
@@ -47,6 +57,7 @@ export async function postDiscordWebhook(webhookUrl: string, payload: DiscordWeb
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
   });
 
   if (!response.ok) {

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 /**
  * ユーザー名を公開するサービス。値は、CluVela の外部アカウントのプロバイダーのIDと同じ。
@@ -50,6 +50,23 @@ export function findSocialUsername(values: string[], service: SocialService): st
       }
     } catch {
       // 形式が正しくない値は無視する
+    }
+  }
+  return null;
+}
+
+
+/**
+ * LDAP の `cutExternalAccount` の値から、Discord のユーザーID を取り出す。
+ *
+ * @param values - 属性の値（形式は {@link findSocialUsername} を参照）
+ * @returns ユーザーID。連携していない場合や、形式が正しくない場合は `null`
+ */
+export function findDiscordUserId(values: string[]): string | null {
+  for (const value of values) {
+    const userId = /^discord:(\d{17,20}) /.exec(value)?.[1];
+    if (userId) {
+      return userId;
     }
   }
   return null;

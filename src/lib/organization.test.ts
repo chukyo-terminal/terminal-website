@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -41,7 +41,14 @@ const createEntry = (
  * @returns 会員
  */
 const createMember = (memberId: string, membershipStatus: string | null, name: string | null): LdapMember => ({
-  memberId, membershipStatus, name, cuId: null, email: null, twitterUsername: null, githubUsername: null,
+  memberId,
+  membershipStatus,
+  name,
+  cuId: null,
+  email: null,
+  discordUserId: null,
+  twitterUsername: null,
+  githubUsername: null,
 });
 
 
@@ -168,6 +175,17 @@ describe('loadOrganization', () => {
     ]);
     expect(organization.boardRoleDns).toEqual(new Set([ROLES.devDirector]));
     expect(organization.memberNames).toEqual(new Map([['1', '太郎'], ['3', '3']]));
+  });
+
+  it('在籍中の会員が連携した Discord のアカウントだけを含める', async () => {
+    vi.mocked(fetchMembers).mockResolvedValue([
+      { ...createMember('1', 'active', '太郎'), discordUserId: '80351110224678912' },
+      { ...createMember('2', 'withdrawn', '花子'), discordUserId: '80351110224678913' },
+      createMember('3', 'active', '次郎'),
+    ]);
+
+    const organization = await loadOrganization();
+    expect(organization.discordUserIds).toEqual(new Map([['1', '80351110224678912']]));
   });
 
   it('1分間は使い回し、isFresh を指定すると読み込み直す', async () => {

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 import { Client } from 'ldapts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,7 +54,9 @@ describe('fetchMembers', () => {
       'mail': ['太郎@example.com', 'taro@example.com', 'second@example.com'],
       'schacPersonalUniqueCode': ['urn:other:1', 'urn:schac:personaluniquecode:jp:studentID:example.com:x00001M'],
       'cutMembershipStatus': 'Active',
-      'cutExternalAccount': ['github:1 {"displayName":"octo-cat"}'],
+      'cutExternalAccount': [
+        'github:1 {"displayName":"octo-cat"}', 'discord:80351110224678912 {"displayName":"Nelly"}',
+      ],
     });
 
     expect(await fetchMembers()).toEqual([{
@@ -63,6 +65,7 @@ describe('fetchMembers', () => {
       name: '中京 太郎',
       email: 'taro@example.com',
       membershipStatus: 'active',
+      discordUserId: '80351110224678912',
       twitterUsername: null,
       githubUsername: 'octo-cat',
     }]);
@@ -80,6 +83,7 @@ describe('fetchMembers', () => {
       name: 'Hanako',
       email: null,
       membershipStatus: null,
+      discordUserId: null,
       twitterUsername: null,
       githubUsername: null,
     }]);
