@@ -38,6 +38,18 @@ export interface DiscordWebhookPayload {
 
 
 /**
+ * Discord の埋め込みのタイトルの最大文字数。
+ */
+export const DISCORD_TITLE_MAX_LENGTH = 256;
+
+
+/**
+ * Discord の埋め込みの説明の最大文字数。
+ */
+export const DISCORD_DESCRIPTION_MAX_LENGTH = 4096;
+
+
+/**
  * Discord の応答を待つ時間（ms）。
  */
 const REQUEST_TIMEOUT = 10_000;

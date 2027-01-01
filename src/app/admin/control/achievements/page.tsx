@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 KATO Hayate <dev@hayatek.jp>
+// SPDX-FileCopyrightText: 2026-2027 KATO Hayate <dev@hayatek.jp>
 
 import { desc, eq, isNotNull, min } from 'drizzle-orm';
 
@@ -9,6 +9,7 @@ import { achievementsTable, postContentsTable, postsTable, publishedPostsView } 
 import { checkPermission, requirePermission } from '@/lib/auth';
 import { db } from '@/lib/drizzle';
 import { logger } from '@/lib/logger';
+import { notifyAchievementPublication } from '@/utils/achievement-notification';
 import { getFiscalYear } from '@/utils/date';
 
 import type { JSX } from 'react';
@@ -138,6 +139,40 @@ async function parseAchievementForm(
 }
 
 
+/**
+ * 追加した実績を Discord に通知する。通知に失敗しても、呼び出し元の処理は続ける。
+ *
+ * 関連記事は、公開ページに表示されている場合だけ通知に含める。
+ *
+ * @param achievement - 追加した実績
+ */
+async function announceAchievement(achievement: Achievement): Promise<void> {
+  try {
+    const [post] = achievement.postId === null
+      ? []
+      : await db
+        .select({
+          slug: publishedPostsView.slug,
+          title: publishedPostsView.title,
+          publishedAt: publishedPostsView.publishedAt,
+        })
+        .from(publishedPostsView)
+        .where(eq(publishedPostsView.id, achievement.postId));
+    await notifyAchievementPublication({
+      id: achievement.id,
+      title: achievement.title,
+      description: achievement.description,
+      date: achievement.date,
+      post: post?.publishedAt
+        ? { title: post.title, path: `/posts/${getFiscalYear(post.publishedAt)}/${post.slug}` }
+        : null,
+    });
+  } catch (e) {
+    logger.error({ err: e }, 'Failed to announce achievement');
+  }
+}
+
+
 export default async function AchievementsControlPage(): Promise<JSX.Element> {
   await requirePermission('admin');
   const [achievements, posts] = await Promise.all([selectAchievements(), selectRelatedPostOptions()]);
@@ -157,6 +192,7 @@ export default async function AchievementsControlPage(): Promise<JSX.Element> {
         .insert(achievementsTable)
         .values(parsed.data)
         .returning(ACHIEVEMENT_COLUMNS);
+      await announceAchievement(created);
       return { ok: true, data: created };
     } catch (e) {
       logger.error({ err: e }, 'Failed to create achievement');
