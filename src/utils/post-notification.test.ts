@@ -7,7 +7,7 @@ import { notifyPostPublication } from './post-notification';
 
 const POST = {
   title: '記事', description: '記事の説明', slug: 'sample-post', year: 2026, authorName: '執筆 一郎',
-  publishedAt: new Date('2027-01-01T09:00:00.000Z'),
+  authorTwitterUsername: null, publishedAt: new Date('2027-01-01T09:00:00.000Z'),
 };
 
 const fetchMock = vi.fn<typeof fetch>();

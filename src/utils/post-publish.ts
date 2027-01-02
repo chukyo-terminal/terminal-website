@@ -116,13 +116,13 @@ export async function isVersionApproved(
  * 記事を公開する処理は、承認されていない内容が公開されないよう、必ずこの関数を通すこと。
  * 記事の URL の年度は初回の公開日時で決まるため、公開年度は初回の公開時に確定させ、更新の公開では変更しない。
  * 呼び出す前に、`lockPost` で投稿をロックすること。
- * 公開が確定した後に、`announcement` を `notifyPostPublication` で通知すること。
+ * 公開が確定した後に、`announcement` を `announcePostPublication` で告知すること。
  *
  * @param tx - トランザクション
  * @param postId - 投稿ID
  * @param identifier - 版の識別子
  * @param publishedAt - 公開日時（公開予約の時刻に公開する場合は、その時刻）
- * @returns 記事の公開年度、初回の公開かどうか、公開を通知する記事（更新の公開や、非公開に設定した記事の場合は `null`）
+ * @returns 記事の公開年度、初回の公開かどうか、公開を告知する記事（更新の公開や、非公開に設定した記事の場合は `null`）
  * @throws 版が承認されていない場合（`ReviewRequiredError`）
  */
 export async function publishPostVersion(
@@ -146,6 +146,7 @@ export async function publishPostVersion(
       description: postContentsTable.description,
       authorName: usersTable.name,
       authorDisplayName: usersTable.displayName,
+      authorTwitterUsername: usersTable.twitterUsername,
     })
     .from(postsTable)
     .innerJoin(usersTable, eq(postsTable.authorId, usersTable.id))
@@ -174,6 +175,7 @@ export async function publishPostVersion(
         slug: post.slug,
         year,
         authorName: post.authorDisplayName || post.authorName,
+        authorTwitterUsername: post.authorTwitterUsername,
         publishedAt,
       }
       : null,

@@ -89,6 +89,17 @@ services:
     networks:
       - app-network
 
+  # Twitter の API v2 のモックサーバー (Twitter 公式の playground)。投稿は外部には送信されない (コンテナを作り直すと消える)。
+  # API は http://twitter:8080 (https://api.x.com の代わりに指定する)、Web UI は http://twitter:8080/playground (devcontainer.json で転送)。
+  # 管理画面の「Twitter連携」で連携すると、認可画面を表示せずに @playground_user と連携する。クライアントの ID とシークレットは検証しないので、どの値でもよい。
+  # 起動時に Twitter から API の仕様を取得する (取得できない場合も、投稿などの主な API は使える)
+  twitter:
+    build:
+      context: ./twitter
+    restart: unless-stopped
+    networks:
+      - app-network
+
 networks:
   app-network:
     driver: bridge
